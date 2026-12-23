@@ -28,14 +28,16 @@ bun tauri dev
 
 ## Checks
 
+`bun install` sets up a pre-commit hook that checks the scripts with the tools of Bun and the format of the Rust code. Run the same checks by hand:
+
 ```bash
-bun lint && bun fmt --check && bun check
+bun run check
 ```
 
 Run in `src-tauri`:
 
 ```bash
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
 ## Release
