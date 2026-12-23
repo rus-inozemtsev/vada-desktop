@@ -1,14 +1,10 @@
 //! @see https://docs.rs/objc2-foundation/latest/objc2_foundation/struct.NSLocale.html
-//! @see https://serde.rs/container-attrs.html#rename_all
 
 use std::sync::LazyLock;
 
 use objc2_foundation::NSLocale;
-use serde::Serialize;
 
 /// Texts of the app in one language.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Texts {
     /// Code of the language.
     pub language: &'static str,
@@ -35,12 +31,6 @@ pub struct Texts {
     pub failed: &'static str,
     pub invalid_shortcut: &'static str,
     pub busy_shortcut: &'static str,
-    pub title: &'static str,
-    pub hint: &'static str,
-    pub shortcut: &'static str,
-    pub change_shortcut: &'static str,
-    pub press_shortcut: &'static str,
-    pub launch_at_login: &'static str,
 }
 
 const BE: Texts = Texts {
@@ -68,12 +58,6 @@ const BE: Texts = Texts {
     failed: "Не атрымалася",
     invalid_shortcut: "Патрэбныя літара або лічба і хаця б дзве клавішы з ⌃ ⌥ ⇧ ⌘.",
     busy_shortcut: "Гэта спалучэнне занятае. Паспрабуйце іншае.",
-    title: "Vada жыве ў радку меню",
-    hint: "Шукайце хвалю з крыжыкаў уверсе экрана. Адкрыйце старонку ў браўзеры і націсніце:",
-    shortcut: "Спалучэнне клавіш",
-    change_shortcut: "Змяніць",
-    press_shortcut: "Націсніце новае спалучэнне",
-    launch_at_login: "Запускаць пры ўваходзе ў сістэму",
 };
 
 const RU: Texts = Texts {
@@ -101,12 +85,6 @@ const RU: Texts = Texts {
     failed: "Не получилось",
     invalid_shortcut: "Нужны буква или цифра и хотя бы две клавиши из ⌃ ⌥ ⇧ ⌘.",
     busy_shortcut: "Это сочетание занято. Попробуйте другое.",
-    title: "Vada живёт в строке меню",
-    hint: "Ищите волну из крестиков вверху экрана. Откройте страницу в браузере и нажмите:",
-    shortcut: "Сочетание клавиш",
-    change_shortcut: "Изменить",
-    press_shortcut: "Нажмите новое сочетание",
-    launch_at_login: "Запускать при входе в систему",
 };
 
 const EN: Texts = Texts {
@@ -134,12 +112,6 @@ const EN: Texts = Texts {
     failed: "Something went wrong",
     invalid_shortcut: "Use a letter or a digit with at least two of ⌃ ⌥ ⇧ ⌘.",
     busy_shortcut: "This shortcut is taken. Try another one.",
-    title: "Vada lives in the menu bar",
-    hint: "Look for the wave of cross-stitches at the top of the screen. Open a page in a browser and press:",
-    shortcut: "Shortcut",
-    change_shortcut: "Change",
-    press_shortcut: "Press a new shortcut",
-    launch_at_login: "Open at login",
 };
 
 /// Returns the texts for the first supported language from the list.

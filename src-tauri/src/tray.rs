@@ -11,8 +11,7 @@ use tauri::{
 };
 
 use crate::{
-    account, install_update, messages::TEXTS, open_bookmarks, save_page, shortcut, toggle_account,
-    updates, window,
+    account, install_update, messages::TEXTS, save_page, shortcut, toggle_account, updates, window,
 };
 
 /// Identifier of the tray icon.
@@ -48,10 +47,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     };
     let menu = MenuBuilder::new(app)
         .item(&items.save)
-        .item(&create_item(app, TEXTS.open_bookmarks, open_bookmarks)?)
+        .item(&create_item(app, TEXTS.open_bookmarks, window::show)?)
         .separator()
         .item(&items.account)
-        .item(&create_item(app, TEXTS.settings, window::show)?)
+        .item(&create_item(app, TEXTS.settings, window::show_settings)?)
         .item(&items.update)
         .separator()
         .quit_with_text(TEXTS.quit)

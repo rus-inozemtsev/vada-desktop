@@ -1,0 +1,546 @@
+//! @see https://doc.rust-lang.org/std/fs/fn.rename.html
+//! @see https://serde.rs/field-attrs.html
+//! @see https://docs.rs/uuid/latest/uuid/struct.Uuid.html#method.new_v4
+
+use std::{
+    collections::{HashMap, HashSet},
+    fs, io, mem,
+    path::PathBuf,
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::{Deserialize, Serialize};
+use url::Url;
+use uuid::Uuid;
+
+use crate::error::SaveError;
+
+/// Longest name of a folder, in characters.
+const MAX_NAME_LENGTH: usize = 200;
+
+/// Longest title of a bookmark, in characters.
+const MAX_TITLE_LENGTH: usize = 500;
+
+/// Longest address of a bookmark, in bytes.
+const MAX_URL_LENGTH: usize = 8192;
+
+/// Folder of bookmarks.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Folder {
+    pub id: Uuid,
+    pub parent_id: Option<Uuid>,
+    pub name: String,
+}
+
+/// Saved address of a page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bookmark {
+    pub id: Uuid,
+    pub folder_id: Option<Uuid>,
+    pub url: String,
+    pub title: String,
+    /// Number of milliseconds between the Unix epoch and the time when the bookmark was added.
+    pub created_at: u64,
+}
+
+/// All folders and bookmarks.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Contents {
+    pub folders: Vec<Folder>,
+    pub bookmarks: Vec<Bookmark>,
+}
+
+/// Changes that the service has not received.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Changes {
+    pub folders: Vec<Folder>,
+    pub bookmarks: Vec<Bookmark>,
+    pub deleted_folders: HashSet<Uuid>,
+    pub deleted_bookmarks: HashSet<Uuid>,
+}
+
+/// Contents of the file with the bookmarks.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Data {
+    #[serde(flatten)]
+    contents: Contents,
+    /// Folders and bookmarks that were added or edited after the last exchange with the service.
+    changed: HashSet<Uuid>,
+    deleted_folders: HashSet<Uuid>,
+    deleted_bookmarks: HashSet<Uuid>,
+    /// Identifier of the user with whose account the data was exchanged.
+    user_id: Option<String>,
+}
+
+/// Result of saving a page.
+#[derive(Debug, PartialEq)]
+pub enum Saved {
+    /// The page was added to the bookmarks.
+    Added,
+    /// The page was already in the bookmarks.
+    Existing,
+}
+
+/// Reason why a change is not allowed.
+#[derive(Debug)]
+pub enum ChangeError {
+    /// The address does not belong to the web.
+    InvalidUrl,
+    /// Another bookmark has the same address.
+    BookmarkExists,
+    /// The change needs an item that does not exist, or puts a folder inside itself.
+    Rejected,
+    /// The file was not written.
+    NotWritten(SaveError),
+}
+
+impl From<SaveError> for ChangeError {
+    fn from(error: SaveError) -> Self {
+        Self::NotWritten(error)
+    }
+}
+
+/// Bookmarks that are stored on this computer.
+pub struct Library {
+    path: PathBuf,
+    data: Data,
+    /// Number of changes since the launch.
+    revision: u64,
+}
+
+/// Bookmarks of the running app.
+static LIBRARY: OnceLock<Mutex<Library>> = OnceLock::new();
+
+/// Opens the file with the bookmarks for the running app.
+pub fn open(path: PathBuf) -> Result<(), SaveError> {
+    let library = Library::load(path)?;
+    LIBRARY
+        .set(Mutex::new(library))
+        .map_err(|_| SaveError::other("the bookmarks are already open"))
+}
+
+/// Locks the bookmarks of the running app.
+pub fn lock() -> MutexGuard<'static, Library> {
+    LIBRARY
+        .get()
+        .expect("the bookmarks are opened at launch")
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Converts an address to its canonical form if it belongs to the web.
+fn normalize_url(text: &str) -> Result<String, ChangeError> {
+    Url::parse(text.trim())
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https"))
+        .map(String::from)
+        .filter(|url| url.len() <= MAX_URL_LENGTH)
+        .ok_or(ChangeError::InvalidUrl)
+}
+
+/// Removes the outer spaces of a text and shortens it.
+fn clean(text: &str, max_length: usize) -> String {
+    text.trim().chars().take(max_length).collect()
+}
+
+/// Returns the current time in the format of the bookmarks.
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as u64)
+}
+
+impl Data {
+    /// Checks that a folder exists. The top level always exists.
+    fn check_folder(&self, id: Option<Uuid>) -> Result<(), ChangeError> {
+        let exists = id.is_none_or(|id| self.contents.folders.iter().any(|item| item.id == id));
+        exists.then_some(()).ok_or(ChangeError::Rejected)
+    }
+
+    /// Checks whether a folder is the given one or is inside it.
+    fn is_inside(&self, id: Option<Uuid>, ancestor: Uuid) -> bool {
+        let parents: HashMap<Uuid, Option<Uuid>> = self
+            .contents
+            .folders
+            .iter()
+            .map(|folder| (folder.id, folder.parent_id))
+            .collect();
+        let mut next = id;
+        for _ in 0..=parents.len() {
+            match next {
+                Some(id) if id == ancestor => return true,
+                Some(id) => next = parents.get(&id).copied().flatten(),
+                None => return false,
+            }
+        }
+        true
+    }
+}
+
+impl Library {
+    /// Reads the file with the bookmarks.
+    ///
+    /// - starts with no bookmarks if there is no file
+    /// - renames a damaged file and starts with no bookmarks
+    /// - returns an error if the file cannot be read
+    fn load(path: PathBuf) -> Result<Self, SaveError> {
+        let data = match fs::read(&path) {
+            Ok(file) => match serde_json::from_slice(&file) {
+                Ok(data) => data,
+                Err(error) => {
+                    let copy = path.with_extension(format!("damaged-{}.json", now()));
+                    eprintln!("The bookmarks are damaged, see {}: {error}", copy.display());
+                    fs::rename(&path, copy).map_err(SaveError::other)?;
+                    Data::default()
+                }
+            },
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Data::default(),
+            Err(error) => return Err(SaveError::other(error)),
+        };
+        Ok(Self {
+            path,
+            data,
+            revision: 0,
+        })
+    }
+
+    /// Replaces the data.
+    ///
+    /// - writes the new data to a temporary file
+    /// - puts it in place of the previous file
+    /// - keeps the previous data if the file is not written
+    fn commit(&mut self, data: Data) -> Result<(), SaveError> {
+        if let Some(folder) = self.path.parent() {
+            fs::create_dir_all(folder).map_err(SaveError::other)?;
+        }
+        let text = serde_json::to_vec(&data).map_err(SaveError::other)?;
+        let draft = self.path.with_extension("tmp");
+        fs::write(&draft, text)
+            .and_then(|_| fs::File::open(&draft)?.sync_all())
+            .and_then(|_| fs::rename(&draft, &self.path))
+            .map_err(SaveError::other)?;
+        self.data = data;
+        self.revision += 1;
+        Ok(())
+    }
+
+    /// Returns all folders and bookmarks.
+    pub fn contents(&self) -> &Contents {
+        &self.data.contents
+    }
+
+    /// Returns true if there are changes that the service has not received.
+    pub fn has_changes(&self) -> bool {
+        !(self.data.changed.is_empty()
+            && self.data.deleted_folders.is_empty()
+            && self.data.deleted_bookmarks.is_empty())
+    }
+
+    /// Adds a bookmark if no bookmark has the same address.
+    pub fn add_bookmark(
+        &mut self,
+        url: &str,
+        title: &str,
+        folder_id: Option<Uuid>,
+    ) -> Result<Saved, ChangeError> {
+        let url = normalize_url(url)?;
+        self.data.check_folder(folder_id)?;
+        if self
+            .data
+            .contents
+            .bookmarks
+            .iter()
+            .any(|item| item.url == url)
+        {
+            return Ok(Saved::Existing);
+        }
+        let mut data = self.data.clone();
+        let id = Uuid::new_v4();
+        let title = clean(title, MAX_TITLE_LENGTH);
+        data.contents.bookmarks.push(Bookmark {
+            id,
+            folder_id,
+            title: if title.is_empty() { url.clone() } else { title },
+            url,
+            created_at: now(),
+        });
+        data.changed.insert(id);
+        self.commit(data)?;
+        Ok(Saved::Added)
+    }
+
+    /// Replaces the address, the title and the folder of a bookmark.
+    pub fn edit_bookmark(
+        &mut self,
+        id: Uuid,
+        url: &str,
+        title: &str,
+        folder_id: Option<Uuid>,
+    ) -> Result<(), ChangeError> {
+        let url = normalize_url(url)?;
+        self.data.check_folder(folder_id)?;
+        let mut data = self.data.clone();
+        let bookmarks = &mut data.contents.bookmarks;
+        if bookmarks
+            .iter()
+            .any(|item| item.url == url && item.id != id)
+        {
+            return Err(ChangeError::BookmarkExists);
+        }
+        let bookmark = bookmarks
+            .iter_mut()
+            .find(|item| item.id == id)
+            .ok_or(ChangeError::Rejected)?;
+        let title = clean(title, MAX_TITLE_LENGTH);
+        bookmark.title = if title.is_empty() { url.clone() } else { title };
+        bookmark.url = url;
+        bookmark.folder_id = folder_id;
+        data.changed.insert(id);
+        Ok(self.commit(data)?)
+    }
+
+    /// Deletes a bookmark.
+    pub fn delete_bookmark(&mut self, id: Uuid) -> Result<(), ChangeError> {
+        let mut data = self.data.clone();
+        data.contents.bookmarks.retain(|item| item.id != id);
+        data.changed.remove(&id);
+        data.deleted_bookmarks.insert(id);
+        Ok(self.commit(data)?)
+    }
+
+    /// Adds a folder and returns its identifier.
+    pub fn add_folder(&mut self, name: &str, parent_id: Option<Uuid>) -> Result<Uuid, ChangeError> {
+        let name = clean(name, MAX_NAME_LENGTH);
+        self.data.check_folder(parent_id)?;
+        if name.is_empty() {
+            return Err(ChangeError::Rejected);
+        }
+        let mut data = self.data.clone();
+        let id = Uuid::new_v4();
+        data.contents.folders.push(Folder {
+            id,
+            parent_id,
+            name,
+        });
+        data.changed.insert(id);
+        self.commit(data)?;
+        Ok(id)
+    }
+
+    /// Replaces the name and the parent of a folder.
+    pub fn edit_folder(
+        &mut self,
+        id: Uuid,
+        name: &str,
+        parent_id: Option<Uuid>,
+    ) -> Result<(), ChangeError> {
+        let name = clean(name, MAX_NAME_LENGTH);
+        self.data.check_folder(parent_id)?;
+        if name.is_empty() || self.data.is_inside(parent_id, id) {
+            return Err(ChangeError::Rejected);
+        }
+        let mut data = self.data.clone();
+        let folder = data
+            .contents
+            .folders
+            .iter_mut()
+            .find(|item| item.id == id)
+            .ok_or(ChangeError::Rejected)?;
+        folder.name = name;
+        folder.parent_id = parent_id;
+        data.changed.insert(id);
+        Ok(self.commit(data)?)
+    }
+
+    /// Deletes a folder and moves its contents one level up.
+    pub fn delete_folder(&mut self, id: Uuid) -> Result<(), ChangeError> {
+        let mut data = self.data.clone();
+        let contents = &mut data.contents;
+        let position = contents
+            .folders
+            .iter()
+            .position(|item| item.id == id)
+            .ok_or(ChangeError::Rejected)?;
+        let parent_id = contents.folders.remove(position).parent_id;
+        for folder in &mut contents.folders {
+            if folder.parent_id == Some(id) {
+                folder.parent_id = parent_id;
+                data.changed.insert(folder.id);
+            }
+        }
+        for bookmark in &mut contents.bookmarks {
+            if bookmark.folder_id == Some(id) {
+                bookmark.folder_id = parent_id;
+                data.changed.insert(bookmark.id);
+            }
+        }
+        data.changed.remove(&id);
+        data.deleted_folders.insert(id);
+        Ok(self.commit(data)?)
+    }
+
+    /// Prepares the data for the exchange with the account of a user.
+    ///
+    /// - does nothing if the data belongs to this account or was never exchanged
+    /// - otherwise leaves out everything that the other account already has
+    /// - returns the changes with the number of the current revision
+    pub fn changes_for(&mut self, user_id: &str) -> Result<(Changes, u64), SaveError> {
+        if self.data.user_id.as_deref() != Some(user_id) {
+            let mut data = self.data.clone();
+            if data.user_id.is_some() {
+                let changed = &data.changed;
+                data.contents
+                    .folders
+                    .retain(|item| changed.contains(&item.id));
+                data.contents
+                    .bookmarks
+                    .retain(|item| changed.contains(&item.id));
+                data.deleted_folders.clear();
+                data.deleted_bookmarks.clear();
+            }
+            data.user_id = Some(user_id.into());
+            self.commit(data)?;
+        }
+        let Data {
+            contents,
+            changed,
+            deleted_folders,
+            deleted_bookmarks,
+            ..
+        } = &self.data;
+        let changes = Changes {
+            folders: contents
+                .folders
+                .iter()
+                .filter(|item| changed.contains(&item.id))
+                .cloned()
+                .collect(),
+            bookmarks: contents
+                .bookmarks
+                .iter()
+                .filter(|item| changed.contains(&item.id))
+                .cloned()
+                .collect(),
+            deleted_folders: deleted_folders.clone(),
+            deleted_bookmarks: deleted_bookmarks.clone(),
+        };
+        Ok((changes, self.revision))
+    }
+
+    /// Replaces the data with the answer of the service.
+    ///
+    /// - returns false and keeps the data if it has changed since the given revision
+    /// - otherwise saves the answer and forgets the changes
+    pub fn accept(&mut self, mut contents: Contents, revision: u64) -> Result<bool, SaveError> {
+        if self.revision != revision {
+            return Ok(false);
+        }
+        if self.has_changes() || contents != self.data.contents {
+            let user_id = self.data.user_id.clone();
+            self.commit(Data {
+                contents: mem::take(&mut contents),
+                user_id,
+                ..Data::default()
+            })?;
+        }
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Opens an empty library in a temporary folder.
+    fn create() -> Library {
+        let folder = std::env::temp_dir().join(format!("vada-{}", Uuid::new_v4()));
+        Library::load(folder.join("bookmarks.json")).unwrap()
+    }
+
+    #[test]
+    fn keeps_bookmarks_between_launches() {
+        let mut library = create();
+        let folder = library.add_folder(" Work ", None).unwrap();
+        let add = |library: &mut Library, url| library.add_bookmark(url, "", Some(folder));
+        assert_eq!(add(&mut library, "https://a.test").unwrap(), Saved::Added);
+        assert_eq!(
+            add(&mut library, "https://a.test/").unwrap(),
+            Saved::Existing
+        );
+        assert!(matches!(
+            add(&mut library, "javascript:alert(1)"),
+            Err(ChangeError::InvalidUrl)
+        ));
+        let copy = Library::load(library.path.clone()).unwrap();
+        assert_eq!(copy.contents(), library.contents());
+        assert_eq!(copy.contents().folders[0].name, "Work");
+        assert!(copy.has_changes());
+    }
+
+    #[test]
+    fn sets_a_damaged_file_aside() {
+        let library = create();
+        let folder = library.path.parent().unwrap();
+        fs::create_dir_all(folder).unwrap();
+        fs::write(&library.path, "{").unwrap();
+        let copy = Library::load(library.path.clone()).unwrap();
+        assert!(copy.contents().bookmarks.is_empty());
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn keeps_the_tree_valid() {
+        let mut library = create();
+        let top = library.add_folder("top", None).unwrap();
+        let middle = library.add_folder("middle", Some(top)).unwrap();
+        let bottom = library.add_folder("bottom", Some(middle)).unwrap();
+        library
+            .add_bookmark("https://a.test", "", Some(middle))
+            .unwrap();
+        assert!(library.edit_folder(top, "top", Some(bottom)).is_err());
+        library.delete_folder(middle).unwrap();
+        let contents = library.contents();
+        assert_eq!(contents.bookmarks[0].folder_id, Some(top));
+        assert!(contents.folders.iter().all(|item| item.id != middle));
+        assert!(
+            contents
+                .folders
+                .iter()
+                .any(|item| item.id == bottom && item.parent_id == Some(top))
+        );
+    }
+
+    #[test]
+    fn keeps_changes_that_are_made_during_an_exchange() {
+        let mut library = create();
+        library.add_bookmark("https://a.test", "", None).unwrap();
+        let (changes, revision) = library.changes_for("ann").unwrap();
+        assert_eq!(changes.bookmarks.len(), 1);
+        library.add_bookmark("https://b.test", "", None).unwrap();
+        assert!(!library.accept(Contents::default(), revision).unwrap());
+        let (changes, revision) = library.changes_for("ann").unwrap();
+        assert_eq!(changes.bookmarks.len(), 2);
+        let answer = library.contents().clone();
+        assert!(library.accept(answer, revision).unwrap());
+        assert!(!library.has_changes());
+    }
+
+    #[test]
+    fn does_not_mix_accounts() {
+        let mut library = create();
+        library.add_bookmark("https://a.test", "", None).unwrap();
+        let (_, revision) = library.changes_for("ann").unwrap();
+        let answer = library.contents().clone();
+        library.accept(answer, revision).unwrap();
+        library.add_bookmark("https://b.test", "", None).unwrap();
+        let (changes, _) = library.changes_for("bob").unwrap();
+        assert_eq!(changes.bookmarks.len(), 1);
+        assert_eq!(changes.bookmarks[0].url, "https://b.test/");
+        assert_eq!(library.contents().bookmarks.len(), 1);
+    }
+}

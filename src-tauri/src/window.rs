@@ -2,78 +2,221 @@
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html
 //! @see https://v2.tauri.app/plugin/autostart/
 
-use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
+use uuid::Uuid;
 
 use crate::{
-    account, install_update, messages::TEXTS, messages::Texts, open_bookmarks, shortcut,
-    toggle_account, updates,
+    account,
+    config::VADA_URL,
+    install_update,
+    library::{self, ChangeError, Contents, Saved},
+    messages::TEXTS,
+    open_page, shortcut, sync, toggle_account, updates,
 };
 
-/// Label of the settings window.
+/// Label of the window.
 const LABEL: &str = "main";
 
-/// Event about a change of the state.
+/// Event about a change of the state or of the bookmarks.
 const STATE_EVENT: &str = "state-changed";
 
-/// Size of the window in logical pixels.
-const SIZE: (f64, f64) = (440.0, 560.0);
+/// Event that opens the settings in the window.
+const SETTINGS_EVENT: &str = "settings-requested";
 
-/// Data that the window shows.
+/// Address of the page that shows the bookmarks.
+const BOOKMARKS_PAGE: &str = "index.html";
+
+/// Address of the page that shows the bookmarks with the open settings.
+const SETTINGS_PAGE: &str = "index.html#settings";
+
+/// Size of the window in logical pixels.
+const SIZE: (f64, f64) = (960.0, 640.0);
+
+/// Smallest size of the window in logical pixels.
+const MIN_SIZE: (f64, f64) = (640.0, 440.0);
+
+/// State of the app that the window shows.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct State {
-    texts: &'static Texts,
+    language: &'static str,
     shortcut: String,
     is_signed_in: bool,
+    /// Whether the service has not received some changes because the exchange failed.
+    is_waiting: bool,
     is_launched_at_login: bool,
     has_update: bool,
     version: String,
 }
 
-/// Opens the window or brings it to the front.
-pub fn show(app: &AppHandle) {
+/// Change of the bookmarks that the user makes in the window.
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Change {
+    AddBookmark {
+        url: String,
+        title: String,
+        folder_id: Option<Uuid>,
+    },
+    EditBookmark {
+        id: Uuid,
+        url: String,
+        title: String,
+        folder_id: Option<Uuid>,
+    },
+    DeleteBookmark {
+        id: Uuid,
+    },
+    AddFolder {
+        name: String,
+        parent_id: Option<Uuid>,
+    },
+    EditFolder {
+        id: Uuid,
+        name: String,
+        parent_id: Option<Uuid>,
+    },
+    DeleteFolder {
+        id: Uuid,
+    },
+}
+
+/// Opens the window on a page or brings it to the front.
+fn open(app: &AppHandle, page: &str) {
     let result = match app.get_webview_window(LABEL) {
-        Some(window) => window.show().and_then(|_| window.set_focus()),
-        None => WebviewWindowBuilder::new(app, LABEL, WebviewUrl::default())
+        Some(window) => window
+            .unminimize()
+            .and_then(|_| window.show())
+            .and_then(|_| window.set_focus()),
+        None => WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(page.into()))
             .title("Vada")
             .inner_size(SIZE.0, SIZE.1)
-            .resizable(false)
-            .maximizable(false)
+            .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
+            .disable_drag_drop_handler()
             .center()
             .build()
-            .and_then(|window| window.set_focus()),
+            .and_then(|window| {
+                window.on_window_event(|event| {
+                    if matches!(event, WindowEvent::Focused(true)) {
+                        sync::request();
+                    }
+                });
+                window.set_focus()
+            }),
     };
     if let Err(error) = result {
         eprintln!("Failed to open the window: {error}");
     }
 }
 
-/// Closes the window.
-fn close(app: &AppHandle) {
-    if let Some(Err(error)) = app.get_webview_window(LABEL).map(|window| window.close()) {
-        eprintln!("Failed to close the window: {error}");
+/// Opens the window with the bookmarks.
+pub fn show(app: &AppHandle) {
+    open(app, BOOKMARKS_PAGE);
+}
+
+/// Opens the window with the settings.
+pub fn show_settings(app: &AppHandle) {
+    let is_open = app.get_webview_window(LABEL).is_some();
+    open(app, SETTINGS_PAGE);
+    if is_open && let Err(error) = app.emit(SETTINGS_EVENT, ()) {
+        eprintln!("Failed to open the settings: {error}");
     }
 }
 
-/// Tells the window to load the state again.
+/// Tells the window to load the state and the bookmarks again.
 pub fn refresh(app: &AppHandle) {
     if let Err(error) = app.emit(STATE_EVENT, ()) {
         eprintln!("Failed to update the window: {error}");
     }
 }
 
-/// Returns the data for the window.
+/// Returns the state of the app.
 #[tauri::command(async)]
 pub fn get_state(app: AppHandle) -> State {
+    let is_signed_in = account::is_signed_in();
     State {
-        texts: *TEXTS,
+        language: TEXTS.language,
         shortcut: shortcut::current_label(&app),
-        is_signed_in: account::is_signed_in(),
+        is_signed_in,
+        is_waiting: is_signed_in && sync::has_failed() && library::lock().has_changes(),
         is_launched_at_login: app.autolaunch().is_enabled().unwrap_or(false),
         has_update: updates::is_available(),
         version: app.package_info().version.to_string(),
+    }
+}
+
+/// Returns all folders and bookmarks.
+#[tauri::command(async)]
+pub fn get_contents() -> Contents {
+    library::lock().contents().clone()
+}
+
+/// Applies a change of the bookmarks.
+///
+/// - changes the bookmarks on this computer
+/// - starts an exchange with the service
+/// - returns the identifier of a new folder
+/// - returns the code of the error if the change is not allowed
+#[tauri::command(async)]
+pub fn change_contents(change: Change) -> Result<Option<Uuid>, &'static str> {
+    let mut library = library::lock();
+    let result = match change {
+        Change::AddBookmark {
+            url,
+            title,
+            folder_id,
+        } => match library.add_bookmark(&url, &title, folder_id) {
+            Ok(Saved::Added) => Ok(None),
+            Ok(Saved::Existing) => Err(ChangeError::BookmarkExists),
+            Err(error) => Err(error),
+        },
+        Change::EditBookmark {
+            id,
+            url,
+            title,
+            folder_id,
+        } => library
+            .edit_bookmark(id, &url, &title, folder_id)
+            .map(|_| None),
+        Change::DeleteBookmark { id } => library.delete_bookmark(id).map(|_| None),
+        Change::AddFolder { name, parent_id } => library.add_folder(&name, parent_id).map(Some),
+        Change::EditFolder {
+            id,
+            name,
+            parent_id,
+        } => library.edit_folder(id, &name, parent_id).map(|_| None),
+        Change::DeleteFolder { id } => library.delete_folder(id).map(|_| None),
+    };
+    drop(library);
+    sync::request();
+    result.map_err(|error| match error {
+        ChangeError::InvalidUrl => "invalid_url",
+        ChangeError::BookmarkExists => "bookmark_exists",
+        ChangeError::Rejected => "rejected",
+        ChangeError::NotWritten(error) => {
+            eprintln!("Failed to write the bookmarks: {error:?}");
+            "not_written"
+        }
+    })
+}
+
+/// Opens a bookmark in the default browser.
+#[tauri::command(async)]
+pub fn open_bookmark(app: AppHandle, id: Uuid) {
+    let url = library::lock()
+        .contents()
+        .bookmarks
+        .iter()
+        .find(|bookmark| bookmark.id == id)
+        .map(|bookmark| bookmark.url.clone());
+    if let Some(url) = url {
+        open_page(&app, url);
     }
 }
 
@@ -98,13 +241,12 @@ pub fn set_launch_at_login(app: AppHandle, is_enabled: bool) -> Result<(), Strin
     })
 }
 
-/// Runs an action of the window.
+/// Runs an action of the settings.
 #[tauri::command]
 pub fn run_action(app: AppHandle, action: &str) {
     match action {
         "account" => toggle_account(&app),
-        "bookmarks" => open_bookmarks(&app),
-        "close" => close(&app),
+        "website" => open_page(&app, VADA_URL.into()),
         "update" => install_update(&app),
         _ => eprintln!("Unknown action: {action}"),
     }

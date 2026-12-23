@@ -1,0 +1,165 @@
+//! @see https://github.com/rus-inozemtsev/vada#synchronization
+//! @see https://docs.rs/ureq/latest/ureq/struct.RequestBuilder.html
+//! @see https://doc.rust-lang.org/std/sync/mpsc/struct.Receiver.html#method.recv_timeout
+
+use std::{
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{RecvTimeoutError, Sender, channel},
+    },
+    thread,
+    time::Duration,
+};
+
+use tauri::AppHandle;
+
+use crate::{
+    account,
+    config::VADA_URL,
+    error::SaveError,
+    http::{CLIENT, convert_error},
+    library::{self, Changes, Contents},
+    tray, window,
+};
+
+/// Interval between exchanges when nothing changes on this computer.
+const INTERVAL: Duration = Duration::from_secs(5 * 60);
+
+/// Largest size of an answer in bytes.
+const MAX_ANSWER_SIZE: u64 = 256 * 1024 * 1024;
+
+/// Channel that starts an exchange.
+static REQUESTS: OnceLock<Sender<()>> = OnceLock::new();
+
+/// Whether the last exchange failed.
+static HAS_FAILED: AtomicBool = AtomicBool::new(false);
+
+/// Returns true if the last exchange failed.
+pub fn has_failed() -> bool {
+    HAS_FAILED.load(Ordering::Relaxed)
+}
+
+/// Asks the background thread to exchange the changes with the service.
+pub fn request() {
+    if let Some(requests) = REQUESTS.get() {
+        let _ = requests.send(());
+    }
+}
+
+/// Exchanges the changes with the service in the background.
+///
+/// - runs an exchange at launch, on a request and at every interval
+/// - skips the exchange if the user is signed out
+/// - updates the menu and the window
+pub fn start(app: &AppHandle) {
+    let app = app.clone();
+    let (sender, receiver) = channel();
+    if REQUESTS.set(sender).is_err() {
+        return;
+    }
+    thread::spawn(move || {
+        loop {
+            if account::is_signed_in() {
+                let result = exchange();
+                HAS_FAILED.store(result.is_err(), Ordering::Relaxed);
+                if let Err(error) = result {
+                    eprintln!("Failed to exchange the bookmarks: {error:?}");
+                }
+                tray::refresh(&app);
+                window::refresh(&app);
+            }
+            if receiver.recv_timeout(INTERVAL) == Err(RecvTimeoutError::Disconnected) {
+                return;
+            }
+            while receiver.try_recv().is_ok() {}
+        }
+    });
+}
+
+/// Sends the changes to the service and returns the status with the answer.
+fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Contents>), SaveError> {
+    let mut answer = CLIENT
+        .post(format!("{VADA_URL}/api/sync"))
+        .header("authorization", format!("Bearer {token}"))
+        .send_json(changes)
+        .map_err(convert_error)?;
+    let status = answer.status().as_u16();
+    let contents = (status == 200)
+        .then(|| {
+            answer
+                .body_mut()
+                .with_config()
+                .limit(MAX_ANSWER_SIZE)
+                .read_json()
+        })
+        .transpose()
+        .map_err(convert_error)?;
+    Ok((status, contents))
+}
+
+/// Makes the bookmarks on this computer and in the account the same.
+///
+/// - sends the changes of this computer
+/// - repeats the request with a new access token if the service rejects the current one
+/// - replaces the local data with the answer
+/// - starts again if the local data has changed during the request
+fn exchange() -> Result<(), SaveError> {
+    let mut is_token_new = false;
+    loop {
+        let token = account::access_token()?;
+        let user_id = account::user_id(&token)?;
+        let (changes, revision) = library::lock().changes_for(&user_id)?;
+        match send(&token, &changes)? {
+            (200, Some(contents)) => {
+                if library::lock().accept(contents, revision)? {
+                    return Ok(());
+                }
+            }
+            (401, _) if !is_token_new => {
+                account::expire_access_token();
+                is_token_new = true;
+            }
+            (401, _) => return Err(SaveError::SignedOut),
+            (status, _) => return Err(SaveError::Failed(format!("sync status {status}"))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "needs the service and an auth server that signs in without a user"]
+    fn moves_local_bookmarks_to_the_account() {
+        let path = std::env::temp_dir().join(format!("vada-{}.json", uuid::Uuid::new_v4()));
+        library::open(path).unwrap();
+        let folder = library::lock().add_folder("Offline", None).unwrap();
+        library::lock()
+            .add_bookmark("https://example.com/offline", "Offline", Some(folder))
+            .unwrap();
+        assert!(matches!(exchange(), Err(SaveError::SignedOut)));
+        account::sign_in(|page| {
+            let page = page.to_string();
+            std::thread::spawn(move || ureq::get(&page).call().unwrap());
+            Ok(())
+        })
+        .unwrap();
+        exchange().unwrap();
+        account::expire_access_token();
+        exchange().unwrap();
+        let library = library::lock();
+        assert!(!library.has_changes());
+        let is_saved = |url| {
+            library
+                .contents()
+                .bookmarks
+                .iter()
+                .any(|item| item.url == url)
+        };
+        assert!(is_saved("https://example.com/offline"));
+        account::sign_out().unwrap();
+        assert!(is_saved("https://example.com/offline"));
+    }
+}

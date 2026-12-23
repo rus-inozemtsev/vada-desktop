@@ -41,6 +41,12 @@ static ACCESS: Mutex<Option<AccessToken>> = Mutex::new(None);
 /// Number of the latest sign-in attempt.
 static ATTEMPT: AtomicUsize = AtomicUsize::new(0);
 
+/// Part of an access token with the identifier of the user.
+#[derive(Deserialize)]
+struct Claims {
+    sub: String,
+}
+
 /// Answer of the token address.
 #[derive(Deserialize)]
 struct Tokens {
@@ -112,6 +118,16 @@ pub fn access_token() -> Result<String, SaveError> {
         keychain::clear()?;
     }
     accept_tokens(&mut access, result?)
+}
+
+/// Reads the identifier of the user from an access token.
+pub fn user_id(token: &str) -> Result<String, SaveError> {
+    let payload = token.split('.').nth(1).unwrap_or_default();
+    let json = BASE64_URL_SAFE_NO_PAD
+        .decode(payload)
+        .map_err(SaveError::other)?;
+    let claims: Claims = serde_json::from_slice(&json).map_err(SaveError::other)?;
+    Ok(claims.sub)
 }
 
 /// Marks the current access token as expired.

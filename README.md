@@ -1,17 +1,16 @@
 # Vada for Mac
 
-A menu bar app that saves the page open in the browser to the bookmarks of [Vada](https://github.com/rus-inozemtsev/vada). It is built with [Tauri](https://v2.tauri.app) and lives in the menu bar: the bookmarks open at <https://vada.plotno.by>.
+A bookmark manager that saves the page open in the browser with a shortcut. It works offline and without an account. With an account of [Vada](https://github.com/rus-inozemtsev/vada) the same bookmarks are on all devices and at <https://vada.plotno.by>. It is built with [Tauri](https://v2.tauri.app) and lives in the menu bar.
 
 ## Use
 
-Press `⌃⌥⌘L` in a browser. The first time, the app opens the sign-in page and saves the page after you sign in.
+Press `⌃⌥⌘L` in a browser. The page is in your bookmarks at once.
 
-Open the app again, or choose Settings in its menu, to see the window with these settings:
+Open the app again, or choose Open bookmarks in its menu, to see the window with the folders, the search and the bookmarks. `?` shows the keys of the window: every action has one. `⌘,` opens the settings:
 
+- the account
 - the shortcut: a letter or a digit with at least two modifier keys
 - the launch at login
-
-The window works without a mouse: `Tab` moves between the controls, `Space` presses them and `Esc` closes the window.
 
 The app looks for new versions in the background and offers to install them.
 
@@ -23,6 +22,12 @@ The app looks for new versions in the background and offers to install them.
 macOS asks for a permission the first time it is needed. You can change it later in System Settings, Privacy & Security.
 
 The app signs in through the system browser with OAuth and PKCE. The refresh token is in the keychain.
+
+## Data
+
+The bookmarks are in `~/Library/Application Support/by.plotno.vada/bookmarks.json`. The app never needs the network to read or change them.
+
+After a sign-in the app exchanges changes with the service: at launch, after each change, when the window gets the focus and at a regular interval. The first exchange adds the local bookmarks to the account without duplicates. After a sign-out the bookmarks stay on the computer.
 
 ## Development
 
@@ -48,6 +53,10 @@ Run in `src-tauri`:
 ```bash
 cargo clippy --all-targets -- -D warnings && cargo test
 ```
+
+## License
+
+[Apache License 2.0](LICENSE)
 
 ## Release
 

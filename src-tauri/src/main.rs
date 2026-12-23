@@ -4,7 +4,6 @@
 //! @see https://ss64.com/mac/open.html
 
 mod account;
-mod bookmarks;
 mod browser;
 mod callback;
 mod clipboard;
@@ -13,21 +12,30 @@ mod error;
 mod http;
 mod keyboard;
 mod keychain;
+mod library;
 mod messages;
 mod shortcut;
+mod sync;
 mod tray;
 mod updates;
 mod window;
 
 use std::{process::Command, sync::Mutex, thread};
 
-use tauri::{ActivationPolicy, AppHandle, RunEvent};
+use tauri::{ActivationPolicy, AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
-use crate::{bookmarks::Saved, error::SaveError, messages::TEXTS};
+use crate::{
+    error::SaveError,
+    library::{ChangeError, Saved},
+    messages::TEXTS,
+};
 
 /// Argument with which the system starts the app at login.
 const LOGIN_ARGUMENT: &str = "--login";
+
+/// Name of the file with the bookmarks.
+const LIBRARY_FILE: &str = "bookmarks.json";
 
 /// Lock that is held while a page is being read.
 static READING: Mutex<()> = Mutex::new(());
@@ -76,7 +84,8 @@ fn run(
 ///
 /// - does nothing if a page is already being read
 /// - reads the page
-/// - sends it to the service, after a sign-in if the user is signed out
+/// - adds it to the bookmarks on this computer
+/// - starts an exchange with the service
 fn save_page(app: &AppHandle) {
     run(app, || {
         let page = {
@@ -85,13 +94,14 @@ fn save_page(app: &AppHandle) {
             };
             browser::read_page()?
         };
-        let saved = match bookmarks::save(&page) {
-            Err(SaveError::SignedOut) => {
-                account::sign_in(open_url)?;
-                bookmarks::save(&page)
-            }
-            result => result,
-        }?;
+        let saved = library::lock()
+            .add_bookmark(&page.url, &page.title, None)
+            .map_err(|error| match error {
+                ChangeError::InvalidUrl => SaveError::NoPage,
+                ChangeError::NotWritten(error) => error,
+                error => SaveError::Failed(format!("{error:?}")),
+            })?;
+        sync::request();
         Ok(Some(match saved {
             Saved::Added => TEXTS.saved,
             Saved::Existing => TEXTS.already_saved,
@@ -99,9 +109,9 @@ fn save_page(app: &AppHandle) {
     });
 }
 
-/// Opens the website with the bookmarks.
-fn open_bookmarks(app: &AppHandle) {
-    run(app, || open_url(config::VADA_URL).map(|_| None));
+/// Opens an address in the default browser and shows a failure in the menu bar.
+fn open_page(app: &AppHandle, url: String) {
+    run(app, move || open_url(&url).map(|_| None));
 }
 
 /// Signs the user out, or in if the user is signed out.
@@ -110,7 +120,9 @@ fn toggle_account(app: &AppHandle) {
         if account::is_signed_in() {
             account::sign_out().map(|_| Some(TEXTS.signed_out))
         } else {
-            account::sign_in(open_url).map(|_| Some(TEXTS.signed_in))
+            account::sign_in(open_url)?;
+            sync::request();
+            Ok(Some(TEXTS.signed_in))
         }
     });
 }
@@ -133,14 +145,20 @@ fn main() {
             window::get_state,
             window::set_shortcut,
             window::set_launch_at_login,
-            window::run_action
+            window::run_action,
+            window::get_contents,
+            window::change_contents,
+            window::open_bookmark
         ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
             let app = app.handle();
+            library::open(app.path().app_data_dir()?.join(LIBRARY_FILE))
+                .map_err(|error| format!("{error:?}"))?;
             shortcut::start(app);
             tray::create(app)?;
             updates::watch(app);
+            sync::start(app);
             if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
                 window::show(app);
             }

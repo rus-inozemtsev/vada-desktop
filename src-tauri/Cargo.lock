@@ -4050,7 +4050,7 @@ dependencies = [
 
 [[package]]
 name = "vada"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "core-graphics",
@@ -4071,6 +4071,7 @@ dependencies = [
  "tauri-plugin-updater",
  "ureq",
  "url",
+ "uuid",
 ]
 
 [[package]]

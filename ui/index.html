@@ -6,41 +6,7 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <img src="../src-tauri/icons/icon.svg" alt="" width="104" height="104" />
-    <h1 data-text="title"></h1>
-    <p data-text="hint"></p>
-    <kbd id="shortcut"></kbd>
-    <button
-      tabindex="0"
-      id="change"
-      class="link"
-      data-text="changeShortcut"
-    ></button>
-    <p id="error" role="alert"></p>
-    <div class="actions">
-      <button
-        tabindex="0"
-        class="primary"
-        data-action="bookmarks"
-        data-text="openBookmarks"
-      ></button>
-      <button tabindex="0" data-action="account" id="account"></button>
-    </div>
-    <label>
-      <input type="checkbox" tabindex="0" id="launch" />
-      <span data-text="launchAtLogin"></span>
-    </label>
-    <footer>
-      <span id="version"></span>
-      <button
-        tabindex="0"
-        class="link"
-        id="update"
-        data-action="update"
-        data-text="installUpdate"
-        hidden
-      ></button>
-    </footer>
-    <script type="module" src="./main.ts"></script>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
   </body>
 </html>
