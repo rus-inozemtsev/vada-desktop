@@ -50,6 +50,13 @@ pub fn show(app: &AppHandle) {
     }
 }
 
+/// Closes the window.
+fn close(app: &AppHandle) {
+    if let Some(Err(error)) = app.get_webview_window(LABEL).map(|window| window.close()) {
+        eprintln!("Failed to close the window: {error}");
+    }
+}
+
 /// Tells the window to load the state again.
 pub fn refresh(app: &AppHandle) {
     if let Err(error) = app.emit(STATE_EVENT, ()) {
@@ -91,12 +98,13 @@ pub fn set_launch_at_login(app: AppHandle, is_enabled: bool) -> Result<(), Strin
     })
 }
 
-/// Runs an action of the menu.
+/// Runs an action of the window.
 #[tauri::command]
 pub fn run_action(app: AppHandle, action: &str) {
     match action {
         "account" => toggle_account(&app),
         "bookmarks" => open_bookmarks(&app),
+        "close" => close(&app),
         "update" => install_update(&app),
         _ => eprintln!("Unknown action: {action}"),
     }

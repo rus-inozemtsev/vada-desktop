@@ -71,14 +71,18 @@ async function change(command: string, values: Record<string, unknown>) {
 }
 
 /**
- * Reads a new shortcut from a key press.
+ * Handles a key press.
  *
+ * - closes the window on Escape if it does not wait for a shortcut
  * - waits for a key that is not a modifier
  * - leaves the mode without a change if the key is Escape
  * - sends the shortcut to the app
  */
-function record(event: KeyboardEvent): void {
+function handleKey(event: KeyboardEvent): void {
   if (!isRecording) {
+    if (event.code === "Escape") {
+      void invoke("run_action", { action: "close" });
+    }
     return;
   }
   event.preventDefault();
@@ -113,6 +117,6 @@ for (const button of document.querySelectorAll<HTMLElement>("[data-action]")) {
     void invoke("run_action", { action: button.dataset.action });
   });
 }
-window.addEventListener("keydown", record);
+window.addEventListener("keydown", handleKey);
 await listen("state-changed", render);
 await render();

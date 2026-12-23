@@ -11,6 +11,8 @@ Open the app again, or choose Settings in its menu, to see the window with these
 - the shortcut: a letter or a digit with at least two modifier keys
 - the launch at login
 
+The window works without a mouse: `Tab` moves between the controls, `Space` presses them and `Esc` closes the window.
+
 The app looks for new versions in the background and offers to install them.
 
 | Browser                                                  | How the app reads the page                         | Permission    |

@@ -10,23 +10,30 @@
     <h1 data-text="title"></h1>
     <p data-text="hint"></p>
     <kbd id="shortcut"></kbd>
-    <button id="change" class="link" data-text="changeShortcut"></button>
+    <button
+      tabindex="0"
+      id="change"
+      class="link"
+      data-text="changeShortcut"
+    ></button>
     <p id="error" role="alert"></p>
     <div class="actions">
       <button
+        tabindex="0"
         class="primary"
         data-action="bookmarks"
         data-text="openBookmarks"
       ></button>
-      <button data-action="account" id="account"></button>
+      <button tabindex="0" data-action="account" id="account"></button>
     </div>
     <label>
-      <input type="checkbox" id="launch" />
+      <input type="checkbox" tabindex="0" id="launch" />
       <span data-text="launchAtLogin"></span>
     </label>
     <footer>
       <span id="version"></span>
       <button
+        tabindex="0"
         class="link"
         id="update"
         data-action="update"
