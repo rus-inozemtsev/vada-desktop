@@ -1,0 +1,17 @@
+{
+  "name": "vada-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "icons": "bun scripts/icons.ts",
+    "tauri": "tauri",
+    "release:build": "bun --env-file=$HOME/.tauri/sontsa-desktop.env tauri build && bun --env-file=$HOME/.tauri/sontsa-desktop.env scripts/release-files.ts",
+    "release:publish": "git push origin main && gh release create v$npm_package_version src-tauri/target/release/upload/vada_aarch64.dmg --repo rus-inozemtsev/vada-desktop --target main --generate-notes"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/bun": "^1.5.0",
+    "typescript": "~6.0.3"
+  }
+}
