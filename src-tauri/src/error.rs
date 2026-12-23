@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::messages::TEXTS;
+
 /// Reason why a page was not saved.
 #[derive(Debug)]
 pub enum SaveError {
@@ -34,14 +36,14 @@ impl fmt::Display for SaveError {
     /// Writes a short text that fits in the menu bar.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::NoBrowser => "Open a browser first",
-            Self::NoPage => "No page to save",
-            Self::NoAutomationAccess => "Allow access in Automation",
-            Self::NoAccessibilityAccess => "Allow access in Accessibility",
-            Self::SignedOut => "Sign in first",
-            Self::SignInCancelled => "Not signed in",
-            Self::Offline => "No connection",
-            Self::Failed(_) => "Something went wrong",
+            Self::NoBrowser => TEXTS.no_browser,
+            Self::NoPage => TEXTS.no_page,
+            Self::NoAutomationAccess => TEXTS.no_automation_access,
+            Self::NoAccessibilityAccess => TEXTS.no_accessibility_access,
+            Self::SignedOut => TEXTS.sign_in_first,
+            Self::SignInCancelled => TEXTS.sign_in_cancelled,
+            Self::Offline => TEXTS.offline,
+            Self::Failed(_) => TEXTS.failed,
         })
     }
 }

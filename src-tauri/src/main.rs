@@ -1,4 +1,5 @@
-//! @see https://v2.tauri.app/plugin/global-shortcut/
+//! @see https://v2.tauri.app/plugin/autostart/
+//! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
 //! @see https://docs.rs/tauri/latest/tauri/struct.App.html#method.set_activation_policy
 //! @see https://ss64.com/mac/open.html
 
@@ -12,27 +13,24 @@ mod error;
 mod http;
 mod keyboard;
 mod keychain;
+mod messages;
+mod shortcut;
 mod tray;
+mod updates;
+mod window;
 
 use std::{process::Command, sync::Mutex, thread};
 
-use tauri::{ActivationPolicy, AppHandle};
-use tauri_plugin_global_shortcut::{
-    Builder, Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState,
-};
+use tauri::{ActivationPolicy, AppHandle, RunEvent};
+use tauri_plugin_autostart::MacosLauncher;
 
-use crate::{bookmarks::Saved, error::SaveError};
+use crate::{bookmarks::Saved, error::SaveError, messages::TEXTS};
+
+/// Argument with which the system starts the app at login.
+const LOGIN_ARGUMENT: &str = "--login";
 
 /// Lock that is held while a page is being read.
 static READING: Mutex<()> = Mutex::new(());
-
-/// Returns the global shortcut that saves the page.
-fn get_shortcut() -> Shortcut {
-    Shortcut::new(
-        Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER),
-        Code::KeyD,
-    )
-}
 
 /// Opens an address in the default browser.
 fn open_url(url: &str) -> Result<(), SaveError> {
@@ -50,7 +48,7 @@ fn open_url(url: &str) -> Result<(), SaveError> {
 /// Runs an action on a background thread and shows its result in the menu bar.
 ///
 /// - runs the action
-/// - updates the account item of the menu
+/// - updates the menu and the window
 /// - shows the message of the action or the reason of the failure
 fn run(
     app: &AppHandle,
@@ -59,7 +57,8 @@ fn run(
     let app = app.clone();
     thread::spawn(move || {
         let result = action();
-        tray::refresh_account(&app);
+        tray::refresh(&app);
+        window::refresh(&app);
         match result {
             Ok(Some(message)) => tray::show_message(&app, message),
             Ok(None) => {}
@@ -94,8 +93,8 @@ fn save_page(app: &AppHandle) {
             result => result,
         }?;
         Ok(Some(match saved {
-            Saved::Added => "Saved",
-            Saved::Existing => "Already saved",
+            Saved::Added => TEXTS.saved,
+            Saved::Existing => TEXTS.already_saved,
         }))
     });
 }
@@ -109,32 +108,51 @@ fn open_bookmarks(app: &AppHandle) {
 fn toggle_account(app: &AppHandle) {
     run(app, || {
         if account::is_signed_in() {
-            account::sign_out().map(|_| Some("Signed out"))
+            account::sign_out().map(|_| Some(TEXTS.signed_out))
         } else {
-            account::sign_in(open_url).map(|_| Some("Signed in"))
+            account::sign_in(open_url).map(|_| Some(TEXTS.signed_in))
         }
     });
 }
 
+/// Installs a new version if there is one.
+fn install_update(app: &AppHandle) {
+    let updated = app.clone();
+    run(app, move || updates::install(&updated));
+}
+
 fn main() {
     tauri::Builder::default()
-        .plugin(Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec![LOGIN_ARGUMENT]),
+        ))
+        .invoke_handler(tauri::generate_handler![
+            window::get_state,
+            window::set_shortcut,
+            window::set_launch_at_login,
+            window::run_action
+        ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
-            tray::create(app.handle())?;
-            let shortcut = get_shortcut();
-            let registration =
-                app.global_shortcut()
-                    .on_shortcut(shortcut, |app, _shortcut, event| {
-                        if event.state() == ShortcutState::Pressed {
-                            save_page(app);
-                        }
-                    });
-            if let Err(error) = registration {
-                eprintln!("Global shortcut {shortcut} is not available: {error}");
+            let app = app.handle();
+            shortcut::start(app);
+            tray::create(app)?;
+            updates::watch(app);
+            if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
+                window::show(app);
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| match event {
+            RunEvent::Reopen { .. } => window::show(app),
+            RunEvent::ExitRequested {
+                api, code: None, ..
+            } => api.prevent_exit(),
+            _ => {}
+        });
 }

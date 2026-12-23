@@ -10,7 +10,10 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
-use crate::{account, get_shortcut, open_bookmarks, save_page, toggle_account};
+use crate::{
+    account, install_update, messages::TEXTS, open_bookmarks, save_page, shortcut, toggle_account,
+    updates, window,
+};
 
 /// Identifier of the tray icon.
 const TRAY_ID: &str = "main";
@@ -18,49 +21,74 @@ const TRAY_ID: &str = "main";
 /// Time during which a message stays next to the tray icon.
 const MESSAGE_DURATION: Duration = Duration::from_millis(1500);
 
-/// Menu item that signs the user in or out.
-struct AccountItem(MenuItem<Wry>);
+/// Menu items that change while the app is running.
+struct ChangingItems {
+    save: MenuItem<Wry>,
+    account: MenuItem<Wry>,
+    update: MenuItem<Wry>,
+}
 
-/// Returns the text of the account item.
-fn account_label() -> &'static str {
-    if account::is_signed_in() {
-        "Sign out"
-    } else {
-        "Sign in"
-    }
+/// Creates a menu item with an action.
+fn create_item(
+    app: &AppHandle,
+    text: &str,
+    action: fn(&AppHandle),
+) -> tauri::Result<MenuItem<Wry>> {
+    MenuItemBuilder::new(text)
+        .handler(move |item: &MenuItem<Wry>, _event| action(item.app_handle()))
+        .build(app)
 }
 
 /// Adds the app icon with its menu to the system menu bar.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let save = MenuItemBuilder::new("Save this page")
-        .accelerator(get_shortcut().to_string())
-        .handler(|item: &MenuItem<Wry>, _event| save_page(item.app_handle()))
-        .build(app)?;
-    let open = MenuItemBuilder::new("Open bookmarks")
-        .handler(|item: &MenuItem<Wry>, _event| open_bookmarks(item.app_handle()))
-        .build(app)?;
-    let account = MenuItemBuilder::new(account_label())
-        .handler(|item: &MenuItem<Wry>, _event| toggle_account(item.app_handle()))
-        .build(app)?;
+    let items = ChangingItems {
+        save: create_item(app, TEXTS.save_page, save_page)?,
+        account: create_item(app, TEXTS.sign_in, toggle_account)?,
+        update: create_item(app, TEXTS.check_updates, install_update)?,
+    };
     let menu = MenuBuilder::new(app)
-        .items(&[&save, &open])
+        .item(&items.save)
+        .item(&create_item(app, TEXTS.open_bookmarks, open_bookmarks)?)
         .separator()
-        .item(&account)
-        .quit_with_text("Quit Vada")
+        .item(&items.account)
+        .item(&create_item(app, TEXTS.settings, window::show)?)
+        .item(&items.update)
+        .separator()
+        .quit_with_text(TEXTS.quit)
         .build()?;
-    app.manage(AccountItem(account));
+    app.manage(items);
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(include_image!("icons/tray.png"))
         .tooltip("Vada")
         .menu(&menu)
         .build(app)?;
+    refresh(app);
     Ok(())
 }
 
-/// Updates the text of the account item.
-pub fn refresh_account(app: &AppHandle) {
-    let item = &app.state::<AccountItem>().0;
-    if let Err(error) = item.set_text(account_label()) {
+/// Updates the menu items that depend on the state of the app.
+pub fn refresh(app: &AppHandle) {
+    let items = app.state::<ChangingItems>();
+    let account = if account::is_signed_in() {
+        TEXTS.sign_out
+    } else {
+        TEXTS.sign_in
+    };
+    let update = if updates::is_available() {
+        TEXTS.install_update
+    } else {
+        TEXTS.check_updates
+    };
+    let result = items
+        .account
+        .set_text(account)
+        .and_then(|_| items.update.set_text(update))
+        .and_then(|_| {
+            items
+                .save
+                .set_accelerator(Some(shortcut::current(app).to_string()))
+        });
+    if let Err(error) = result {
         eprintln!("Failed to update the menu: {error}");
     }
 }

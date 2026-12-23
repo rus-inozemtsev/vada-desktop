@@ -1,0 +1,111 @@
+/**
+ * @see https://developer.mozilla.org/en-US/docs/Web/CSS/user-select
+ */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100vh;
+  padding: 20px 32px;
+  background: #fff7ed;
+  color: #0a0a0a;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+h1 {
+  margin: 4px 0 8px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+kbd {
+  margin-top: 16px;
+  padding: 8px 18px;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  background: #fff;
+  font: 600 22px/30px system-ui;
+  letter-spacing: 0.1em;
+}
+
+kbd.recording {
+  border-color: #b91c1c;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+#error {
+  min-height: 22px;
+  margin-top: 4px;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+
+button {
+  padding: 8px 16px;
+  border: 1px solid #0a0a0a;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: 600 14px system-ui;
+}
+
+button.primary {
+  background: #0a0a0a;
+  color: #fff7ed;
+}
+
+button.link {
+  margin-top: 6px;
+  padding: 2px;
+  border: 0;
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #b91c1c;
+  outline-offset: 2px;
+}
+
+label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+input {
+  accent-color: #b91c1c;
+}
+
+footer {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin-top: auto;
+  color: #525252;
+  font-size: 13px;
+}
