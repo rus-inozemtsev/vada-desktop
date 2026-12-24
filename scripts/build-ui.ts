@@ -2,15 +2,32 @@
  * Builds the page of the window.
  *
  * - clears the output folder
+ * - compiles the styles with the command line tool of Tailwind CSS
  * - bundles the scripts and the styles
  *
  * @see https://bun.sh/docs/bundler
- * @see https://tailwindcss.com/docs/installation/framework-guides
+ * @see https://bun.sh/docs/bundler/plugins#onload
+ * @see https://tailwindcss.com/docs/installation/tailwind-cli
  */
-import { $ } from "bun";
-import tailwind from "bun-plugin-tailwind";
+import { $, type BunPlugin } from "bun";
 
 const OUTPUT_DIR = "dist";
+
+/** Compiles the main style sheet with Tailwind CSS. */
+const tailwind: BunPlugin = {
+  name: "tailwind",
+  setup(build) {
+    build.onLoad({ filter: /\/ui\/style\.css$/ }, async ({ path }) => {
+      const result = await $`bunx --no-install @tailwindcss/cli --input ${path}`
+        .quiet()
+        .nothrow();
+      if (result.exitCode !== 0) {
+        throw new Error(result.stderr.toString());
+      }
+      return { contents: result.stdout.toString(), loader: "css" };
+    });
+  },
+};
 
 await $`rm -rf ${OUTPUT_DIR}`;
 await Bun.build({

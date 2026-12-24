@@ -1,7 +1,8 @@
 /**
  * @see https://tailwindcss.com/docs/theme
+ * @see https://tailwindcss.com/docs/detecting-classes-in-source-files#setting-your-base-path
  */
-@import "tailwindcss";
+@import "tailwindcss" source(".");
 @import "./plotno.css";
 
 @font-face {
