@@ -4,7 +4,6 @@
 import { useEffect, useRef } from "react";
 import { describeKeys } from "@/lib/keys";
 import type { Texts } from "@/lib/messages";
-import { ACTION_BUTTON, KEY } from "@/lib/styles";
 
 /** Properties of the list of keys. */
 interface ShortcutsDialogProps {
@@ -48,15 +47,19 @@ export function ShortcutsDialog({ texts, onClose }: ShortcutsDialogProps) {
       ref={ref}
       onClose={onClose}
       aria-label={texts.shortcuts}
-      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-dialog-wide rounded-panel bg-background p-5 text-sm text-foreground shadow-xl backdrop:bg-foreground/30 sm:p-6"
+      className="ui-dialog ui-dialog-wide flex-col open:flex"
     >
-      <h2 className="text-lg">{texts.shortcuts}</h2>
-      <dl className="my-5 grid grid-cols-[auto_1fr] items-baseline gap-x-5 gap-y-2.5">
+      <h2 className="ui-dialog-title">{texts.shortcuts}</h2>
+      <dl
+        tabIndex={0}
+        autoFocus
+        className="ui-keys -mx-2 min-h-0 overflow-y-auto overscroll-contain rounded-control px-2 py-1 outline-none focus-visible:ring-3 focus-visible:ring-foreground/30"
+      >
         {rows.map(([shortcuts, action]) => (
-          <div key={action} className="contents">
-            <dt className="flex gap-1">
+          <div key={action}>
+            <dt>
               {shortcuts.map((shortcut) => (
-                <kbd key={shortcut} className={KEY}>
+                <kbd key={shortcut} className="ui-key">
                   {describeKeys(shortcut)}
                 </kbd>
               ))}
@@ -65,8 +68,12 @@ export function ShortcutsDialog({ texts, onClose }: ShortcutsDialogProps) {
           </div>
         ))}
       </dl>
-      <form method="dialog">
-        <button tabIndex={0} type="submit" className={ACTION_BUTTON}>
+      <form method="dialog" className="ui-dialog-buttons">
+        <button
+          tabIndex={0}
+          type="submit"
+          className="ui-button ui-button-primary"
+        >
           {keys.done}
         </button>
       </form>

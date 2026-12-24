@@ -14,7 +14,6 @@ import {
   setShortcut,
   type State,
 } from "@/lib/native";
-import { ACTION_BUTTON, BORDERED_BUTTON, QUIET_BUTTON } from "@/lib/styles";
 
 /** Codes of the modifier keys. */
 const MODIFIER_CODE = /^(Control|Alt|Shift|Meta)(Left|Right)$/;
@@ -102,15 +101,15 @@ export function SettingsDialog({
       }}
       onKeyDown={record}
       aria-label={texts.settings}
-      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-dialog-wide rounded-panel bg-background p-6 text-sm text-foreground shadow-xl backdrop:bg-foreground/30"
+      className="ui-dialog ui-dialog-wide"
     >
-      <h2 className="text-lg font-semibold">{texts.settings}</h2>
-      <div className="mt-4 mb-8 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
+      <h2 className="ui-dialog-title">{texts.settings}</h2>
+      <div className="ui-settings">
         <SyncSection state={state} texts={texts} />
-        <section className="flex flex-col gap-3">
-          <h3 className="font-semibold">{texts.shortcut}</h3>
+        <section>
+          <h3>{texts.shortcut}</h3>
           <div className="flex items-center gap-2">
-            <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans font-semibold">
+            <kbd className="ui-key">
               {isRecording ? texts.pressShortcut : state.shortcut}
             </kbd>
             <button
@@ -120,14 +119,14 @@ export function SettingsDialog({
                 setError("");
                 setIsRecording(true);
               }}
-              className={BORDERED_BUTTON}
+              className="ui-button ui-button-secondary"
             >
               {texts.changeShortcut}
             </button>
           </div>
           <p className="text-muted">{texts.menuBar}</p>
         </section>
-        <label className="flex items-center gap-2">
+        <label className="flex-row items-center gap-2">
           <input
             type="checkbox"
             tabIndex={0}
@@ -136,11 +135,11 @@ export function SettingsDialog({
               const { checked } = event.target;
               void change(() => setLaunchAtLogin(checked));
             }}
-            className="size-4 accent-foreground"
+            className="ui-checkbox"
           />
           {texts.launchAtLogin}
         </label>
-        <section className="flex items-center gap-3">
+        <section className="w-full flex-row items-center">
           <span className="min-w-0 flex-1 text-muted">
             {`Vada ${state.version}`}
           </span>
@@ -148,7 +147,7 @@ export function SettingsDialog({
             type="button"
             tabIndex={0}
             onClick={() => void runAction("docs")}
-            className={QUIET_BUTTON}
+            className="ui-button ui-button-quiet"
           >
             {texts.docs}
           </button>
@@ -156,23 +155,23 @@ export function SettingsDialog({
             type="button"
             tabIndex={0}
             onClick={() => void runAction("update")}
-            className={BORDERED_BUTTON}
+            className="ui-button ui-button-secondary"
           >
             {texts.checkUpdates}
           </button>
         </section>
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
       </div>
-      <div className="flex items-center gap-3">
+      {error && (
+        <p role="alert" className="ui-error mt-4">
+          {error}
+        </p>
+      )}
+      <div className="ui-dialog-buttons">
         <button
           type="button"
           tabIndex={0}
           onClick={() => ref.current?.close()}
-          className={ACTION_BUTTON}
+          className="ui-button ui-button-secondary"
         >
           {texts.keys.done}
         </button>
@@ -180,7 +179,7 @@ export function SettingsDialog({
           type="button"
           tabIndex={0}
           onClick={() => setIsDeleting(true)}
-          className={`ml-auto text-danger! ${QUIET_BUTTON}`}
+          className="ui-button ui-button-quiet ml-auto text-danger"
         >
           {texts.deleteData}
         </button>
@@ -188,7 +187,9 @@ export function SettingsDialog({
       {isDeleting && (
         <ConfirmDialog
           title={texts.deleteDataTitle}
-          text={texts.deleteDataHint}
+          text={
+            state.isSignedIn ? texts.deleteDataHint : texts.deleteLocalDataHint
+          }
           texts={texts}
           onConfirm={async () => {
             await deleteData();

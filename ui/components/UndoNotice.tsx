@@ -1,6 +1,5 @@
 import { describeKeys } from "@/lib/keys";
 import type { Texts } from "@/lib/messages";
-import { KEY, QUIET_BUTTON } from "@/lib/styles";
 
 /** Properties of the message about a deletion. */
 interface UndoNoticeProps {
@@ -13,7 +12,7 @@ export function UndoNotice({ texts, onUndo }: UndoNoticeProps) {
   return (
     <div
       role="status"
-      className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-panel border border-line bg-surface py-1.5 pr-1.5 pl-4 shadow-lg"
+      className="ui-notice fixed bottom-4 left-1/2 z-40 -translate-x-1/2"
     >
       {texts.deleted}
       <button
@@ -21,10 +20,10 @@ export function UndoNotice({ texts, onUndo }: UndoNoticeProps) {
         type="button"
         data-undo
         onClick={onUndo}
-        className={`font-semibold text-foreground ${QUIET_BUTTON}`}
+        className="ui-button ui-button-quiet"
       >
         {texts.undo}
-        <kbd className={KEY}>{describeKeys("⌘Z")}</kbd>
+        <kbd className="ui-key">{describeKeys("⌘Z")}</kbd>
       </button>
     </div>
   );

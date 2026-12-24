@@ -11,7 +11,6 @@ import {
 } from "react";
 import { isCommand } from "@/lib/keys";
 import { errorText, type Texts } from "@/lib/messages";
-import { ACTION_BUTTON, DANGER_BUTTON, QUIET_BUTTON } from "@/lib/styles";
 
 /** Properties of the dialog. */
 interface DialogProps {
@@ -61,10 +60,9 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       aria-label={title}
-      className="m-auto w-[calc(100%-2rem)] max-w-dialog rounded-panel bg-background p-5 text-sm text-foreground shadow-xl backdrop:bg-foreground/30 sm:p-6"
+      className="ui-dialog"
     >
       <form
-        className="flex flex-col gap-4"
         onKeyDown={(event) => {
           if (event.key === "Enter" && isCommand(event)) {
             event.preventDefault();
@@ -77,19 +75,21 @@ export function Dialog({
           startTransition(() => submit(data));
         }}
       >
-        <h2 className="text-lg">{title}</h2>
-        {children}
-        {error && (
-          <p role="alert" className="text-danger">
-            {error}
-          </p>
-        )}
-        <div className="mt-3 flex items-center gap-2">
+        <h2 className="ui-dialog-title">{title}</h2>
+        <div className="flex flex-col gap-4">
+          {children}
+          {error && (
+            <p role="alert" className="ui-error">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="ui-dialog-buttons">
           <button
             tabIndex={0}
             type="submit"
             disabled={isPending}
-            className={`${ACTION_BUTTON} ${isDangerous ? DANGER_BUTTON : ""}`}
+            className={`ui-button ${isDangerous ? "ui-button-danger" : "ui-button-primary"}`}
           >
             {submitLabel ?? texts.save}
           </button>
@@ -97,7 +97,7 @@ export function Dialog({
             tabIndex={0}
             type="button"
             onClick={() => ref.current?.close()}
-            className={QUIET_BUTTON}
+            className="ui-button ui-button-quiet"
           >
             {texts.cancel}
           </button>

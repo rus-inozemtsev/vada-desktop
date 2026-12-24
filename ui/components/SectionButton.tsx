@@ -57,7 +57,7 @@ export function SectionButton({
           onDropItem?.(item);
         }
       }}
-      className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-control px-2 text-left outline-none hover:bg-line/40 focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset aria-[current=true]:bg-line/60 aria-[current=true]:font-semibold pointer-coarse:h-touch ${isTarget ? "ring-2 ring-mark ring-inset" : ""}`}
+      className={`flex h-control w-full min-w-0 items-center gap-2 rounded-control border border-transparent px-3 text-left outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset aria-[current=true]:bg-line/60 aria-[current=true]:font-semibold pointer-coarse:h-touch ${isTarget ? "ring-2 ring-mark ring-inset" : ""}`}
     >
       <Icon
         name={icon}

@@ -15,6 +15,7 @@ export interface Texts {
   checkUpdates: string;
   deleteData: string;
   deleteDataHint: string;
+  deleteLocalDataHint: string;
   deleteDataTitle: string;
   deleted: string;
   undo: string;
@@ -95,6 +96,8 @@ export const messages: Record<Language, Texts> = {
     deleteData: "Delete the data",
     deleteDataHint:
       "The bookmarks on this Mac will be deleted for good, and you will be signed out. The bookmarks in your account will stay there.",
+    deleteLocalDataHint:
+      "The bookmarks and folders on this Mac will be deleted for good.",
     deleteDataTitle: "Delete the data on this Mac?",
     deleted: "Deleted",
     undo: "Undo",
@@ -177,6 +180,7 @@ export const messages: Record<Language, Texts> = {
     deleteData: "Выдаліць даныя",
     deleteDataHint:
       "Закладкі на гэтым Mac выдаляцца назаўсёды, а вы выйдзеце з акаўнта. Закладкі ў акаўнце застануцца.",
+    deleteLocalDataHint: "Закладкі і папкі на гэтым Mac выдаляцца назаўсёды.",
     deleteDataTitle: "Выдаліць даныя з гэтага Mac?",
     deleted: "Выдалена",
     undo: "Вярнуць",
@@ -258,6 +262,7 @@ export const messages: Record<Language, Texts> = {
     deleteData: "Удалить данные",
     deleteDataHint:
       "Закладки на этом Mac удалятся насовсем, а вы выйдете из аккаунта. Закладки в аккаунте останутся.",
+    deleteLocalDataHint: "Закладки и папки на этом Mac удалятся насовсем.",
     deleteDataTitle: "Удалить данные с этого Mac?",
     deleted: "Удалено",
     undo: "Вернуть",

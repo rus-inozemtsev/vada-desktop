@@ -6,6 +6,7 @@ import {
   BookmarkDialog,
   type BookmarkValues,
 } from "@/components/BookmarkDialog";
+import { AccountBadge } from "@/components/AccountBadge";
 import { BookmarkRow } from "@/components/BookmarkRow";
 import { EmptyState } from "@/components/EmptyState";
 import { FolderDialog, type FolderValues } from "@/components/FolderDialog";
@@ -40,7 +41,6 @@ import {
   type State,
 } from "@/lib/native";
 import { selectBookmarks } from "@/lib/search";
-import { ACTION_BUTTON, FIELD, KEY, QUIET_BUTTON } from "@/lib/styles";
 import { useBrowsers } from "@/lib/use-browsers";
 import { useRemoval } from "@/lib/use-removal";
 import { useShortcuts } from "@/lib/use-shortcuts";
@@ -278,7 +278,7 @@ export function Manager({
   const isEmpty = bookmarks.length === 0;
   const isLibraryEmpty = allBookmarks.length === 0;
 
-  const accountBadge =
+  const accountStatus =
     state.sync === "offline" || state.sync === "failed"
       ? texts.waitingBadge
       : texts.syncedBadge;
@@ -288,14 +288,11 @@ export function Manager({
       tabIndex={0}
       type="button"
       onClick={() => setForm({ kind: "bookmark" })}
-      className={ACTION_BUTTON}
+      className="ui-button ui-button-primary"
     >
       <Icon name="add" />
       {texts.add}
-      <kbd
-        aria-hidden="true"
-        className="font-sans text-xs font-normal opacity-70"
-      >
+      <kbd aria-hidden="true" className="ui-key">
         ⌘N
       </kbd>
     </button>
@@ -322,7 +319,7 @@ export function Manager({
           onDropItem={(item) => void drop(item, null)}
         />
       </div>
-      <div className="mt-4 mb-1 flex items-center justify-between pl-2">
+      <div className="mt-4 mb-1 flex items-center justify-between pl-3">
         <h2 className="text-xs font-semibold text-muted">{texts.folders}</h2>
         <IconButton
           icon="add"
@@ -342,7 +339,7 @@ export function Manager({
           tabIndex={0}
           type="button"
           onClick={() => setForm({ kind: "folder" })}
-          className={`self-start ${QUIET_BUTTON}`}
+          className="ui-button ui-button-quiet self-start"
         >
           {texts.newFolder}
         </button>
@@ -357,26 +354,34 @@ export function Manager({
         type="button"
         aria-keyshortcuts="?"
         onClick={() => setForm({ kind: "shortcuts" })}
-        className={QUIET_BUTTON}
+        className="ui-button ui-button-quiet justify-start"
       >
         <Icon name="keyboard" />
         <span className="truncate">{texts.shortcuts}</span>
-        <kbd className={`ml-auto ${KEY}`}>?</kbd>
+        <kbd className="ui-key ml-auto">?</kbd>
       </button>
       <button
         tabIndex={0}
         type="button"
         aria-keyshortcuts="Meta+,"
         onClick={onOpenSettings}
-        className={QUIET_BUTTON}
+        className="ui-button ui-button-quiet justify-start"
       >
         <Icon name="settings" />
         {texts.settings}
-        <kbd className={`ml-auto ${KEY}`}>⌘,</kbd>
+        <kbd className="ui-key ml-auto">⌘,</kbd>
       </button>
-      <p className="truncate px-2.5 pt-1.5 pb-1 text-xs text-muted">
-        {state.isSignedIn ? accountBadge : texts.localBadge}
-      </p>
+      {state.isSignedIn ? (
+        <AccountBadge
+          name={state.name}
+          email={state.email}
+          status={accountStatus}
+        />
+      ) : (
+        <p className="truncate px-3 pt-1.5 pb-1 text-xs text-muted">
+          {texts.localBadge}
+        </p>
+      )}
     </>
   );
 
@@ -406,11 +411,11 @@ export function Manager({
             placeholder={texts.search}
             aria-label={texts.search}
             maxLength={200}
-            className={`peer h-8! pl-9 ${FIELD}`}
+            className="ui-field peer h-8 pl-9"
           />
           <kbd
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden ${KEY}`}
+            className="ui-key pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden"
           >
             /
           </kbd>
@@ -419,7 +424,7 @@ export function Manager({
           tabIndex={0}
           type="button"
           onClick={() => setForm({ kind: "bookmark" })}
-          className={`h-8! ${ACTION_BUTTON}`}
+          className={`ui-button h-8 ${isEmpty && !query ? "ui-button-secondary" : "ui-button-primary"}`}
         >
           <Icon name="add" />
           {texts.add}
@@ -430,11 +435,13 @@ export function Manager({
         <aside className="hidden w-sidebar shrink-0 flex-col border-r border-line lg:flex">
           <nav
             aria-label={texts.folders}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 py-1"
           >
             {tree}
           </nav>
-          <div className="flex flex-col border-t border-line p-2">{tools}</div>
+          <div className="flex flex-col border-t border-line px-1 py-2">
+            {tools}
+          </div>
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-4">
@@ -490,7 +497,7 @@ export function Manager({
           )}
 
           {notice && (
-            <p role="alert" className="mx-3 my-2 text-danger">
+            <p role="alert" className="ui-error mx-3 my-2">
               {notice}
             </p>
           )}
@@ -518,14 +525,14 @@ export function Manager({
           )}
           {isEmpty && query && (
             <EmptyState
-              picture={<Icon name="search" className="size-8" />}
+              picture={<Icon name="search" className="size-5" />}
               text={texts.notFound}
             >
               <button
                 tabIndex={0}
                 type="button"
                 onClick={() => setSearch("")}
-                className={QUIET_BUTTON}
+                className="ui-button ui-button-quiet"
               >
                 {texts.clearSearch}
               </button>
@@ -536,15 +543,13 @@ export function Manager({
               picture={<Waves className="size-20 text-brand-text" />}
               text={texts.emptyHint}
             >
-              <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans text-base font-semibold">
-                {state.shortcut}
-              </kbd>
+              <kbd className="ui-key">{state.shortcut}</kbd>
               {addButton}
             </EmptyState>
           )}
           {isEmpty && !query && (folder || !isLibraryEmpty) && (
             <EmptyState
-              picture={<Icon name="folder" className="size-8" />}
+              picture={<Icon name="folder" className="size-5" />}
               text={texts.emptyFolder}
             >
               {addButton}
@@ -556,7 +561,7 @@ export function Manager({
               tabIndex={0}
               type="button"
               onClick={() => setLimit(limit + PAGE_SIZE)}
-              className={`mx-auto mt-3 ${QUIET_BUTTON}`}
+              className="ui-button ui-button-quiet mx-auto mt-3"
             >
               {texts.more}
             </button>

@@ -8,7 +8,7 @@ interface IconButtonProps {
   onClick: () => void;
 }
 
-/** Small button with an icon. */
+/** Square button with an icon. */
 export function IconButton({ icon, label, onClick }: IconButtonProps) {
   return (
     <button
@@ -17,7 +17,7 @@ export function IconButton({ icon, label, onClick }: IconButtonProps) {
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid size-8 shrink-0 place-items-center rounded-control text-muted outline-none hover:bg-line/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset pointer-coarse:size-touch"
+      className="ui-button ui-button-quiet ui-button-icon"
     >
       <Icon name={icon} />
     </button>

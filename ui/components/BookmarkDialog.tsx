@@ -1,7 +1,6 @@
 import { Dialog } from "@/components/Dialog";
 import { FolderSelect } from "@/components/FolderSelect";
 import type { Texts } from "@/lib/messages";
-import { FIELD } from "@/lib/styles";
 import type { Bookmark, Folder } from "@/lib/native";
 
 /** Values of the bookmark form. */
@@ -45,24 +44,24 @@ export function BookmarkDialog({
         })
       }
     >
-      <label className="block space-y-1.5">
-        <span className="block font-medium">{texts.address}</span>
+      <label className="ui-label">
+        <span className="font-medium">{texts.address}</span>
         <input
           name="url"
           type="url"
           required
           defaultValue={bookmark?.url}
           placeholder="https://"
-          className={FIELD}
+          className="ui-field"
         />
       </label>
-      <label className="block space-y-1.5">
-        <span className="block font-medium">{texts.name}</span>
+      <label className="ui-label">
+        <span className="font-medium">{texts.name}</span>
         <input
           name="title"
           maxLength={1000}
           defaultValue={bookmark?.title}
-          className={FIELD}
+          className="ui-field"
         />
       </label>
       <FolderSelect

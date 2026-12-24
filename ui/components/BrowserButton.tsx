@@ -24,7 +24,7 @@ export function BrowserButton({
       title={shortcut ? `${label} ${shortcut}` : label}
       aria-label={label}
       onClick={onClick}
-      className="grid size-8 shrink-0 place-items-center rounded-control outline-none hover:bg-line/50 focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset"
+      className="ui-button ui-button-quiet ui-button-icon"
     >
       <img src={browser.icon} alt="" draggable={false} className="size-5" />
     </button>

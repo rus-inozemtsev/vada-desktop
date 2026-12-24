@@ -4,12 +4,6 @@
  */
 import type { Language, Texts } from "@/lib/messages";
 import { runAction, type State } from "@/lib/native";
-import {
-  ACTION_BUTTON,
-  BORDERED_BUTTON,
-  KEY,
-  QUIET_BUTTON,
-} from "@/lib/styles";
 
 /** Properties of the section about the synchronization. */
 interface SyncSectionProps {
@@ -37,14 +31,14 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
 
   if (!state.isSignedIn) {
     return (
-      <section className="flex flex-col items-start gap-3">
-        <h3 className="font-semibold">{words.title}</h3>
+      <section>
+        <h3>{words.title}</h3>
         <p className="text-muted">{words.local}</p>
         <button
           type="button"
           tabIndex={0}
           onClick={() => void runAction("account")}
-          className={ACTION_BUTTON}
+          className="ui-button ui-button-primary"
         >
           {texts.signIn}
         </button>
@@ -74,9 +68,9 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
   ];
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="font-semibold">{words.title}</h3>
+    <section>
+      <div className="flex w-full items-baseline justify-between gap-3">
+        <h3>{words.title}</h3>
         <span
           role="status"
           className={hasFailed ? "text-danger" : "text-muted"}
@@ -95,7 +89,7 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
         ))}
       </dl>
       {hasFailed && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className="ui-error">
           {status === "offline" ? words.offlineReason : words.failedReason}
         </p>
       )}
@@ -109,7 +103,7 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
               void runAction("sync");
             }
           }}
-          className={`aria-disabled:opacity-50 ${BORDERED_BUTTON}`}
+          className="ui-button ui-button-secondary"
         >
           {hasFailed ? words.retry : words.now}
         </button>
@@ -117,10 +111,10 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
           type="button"
           tabIndex={0}
           onClick={() => void runAction("account")}
-          className={QUIET_BUTTON}
+          className="ui-button ui-button-quiet"
         >
           {texts.signOut}
-          <kbd className={KEY}>⇧⌘L</kbd>
+          <kbd className="ui-key">⇧⌘L</kbd>
         </button>
       </div>
     </section>

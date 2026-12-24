@@ -1,23 +1,25 @@
 /**
+ * @see https://lucide.dev/icons
  * @see https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/d
  */
 
-/** Paths of the icons on a square with a side of 16 units. */
+/** Paths of the Lucide icons on a square with a side of 24 units. */
 const ICONS = {
-  add: "M8 3v10M3 8h10",
-  all: "M3 4h10M3 8h10M3 12h10",
-  bookmark: "M4.5 2.5h7v11L8 10.8l-3.5 2.7z",
-  chevron: "M6 3.5 10.5 8 6 12.5",
-  clear: "M4 4l8 8M12 4l-8 8",
-  download: "M8 2.5v7.5M4.8 7 8 10.2 11.2 7M3 13.5h10",
-  edit: "M10.8 2.7l2.5 2.5L5.5 13H3v-2.5z",
+  add: "M5 12h14M12 5v14",
+  all: "M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13",
+  bookmark:
+    "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z",
+  chevron: "m9 18 6-6-6-6",
+  edit: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4",
   folder:
-    "M2 4.2c0-.6.4-1 1-1h3.2l1.5 1.6H13c.6 0 1 .4 1 1V12c0 .6-.4 1-1 1H3c-.6 0-1-.4-1-1z",
-  keyboard: "M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M12 7h.01M5.5 9.5h5",
-  remove: "M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4",
-  search: "M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3l3.2 3.2",
+    "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+  keyboard:
+    "M10 8h.01M12 12h.01M14 8h.01M16 12h.01M18 8h.01M6 8h.01M7 16h10M8 12h.01M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  remove:
+    "M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+  search: "M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0-16 0",
   settings:
-    "M2.5 5h6M12 5h1.5M2.5 11H4M7.5 11h6M10.2 3.3a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4zM5.8 9.3a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4z",
+    "M14 17H5M19 7h-9M14 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M4 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
 } as const;
 
 /** Name of an icon. */
@@ -33,11 +35,11 @@ export function Icon({
 }) {
   return (
     <svg
-      viewBox="0 0 16 16"
+      viewBox="0 0 24 24"
       aria-hidden="true"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`size-4 shrink-0 fill-none stroke-current stroke-[1.4] ${className}`}
+      className={`size-4 shrink-0 fill-none stroke-current stroke-2 ${className}`}
     >
       <path d={ICONS[name]} />
     </svg>

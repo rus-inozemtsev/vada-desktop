@@ -1,7 +1,6 @@
 import { Dialog } from "@/components/Dialog";
 import { FolderSelect } from "@/components/FolderSelect";
 import type { Texts } from "@/lib/messages";
-import { FIELD } from "@/lib/styles";
 import type { Folder } from "@/lib/native";
 
 /** Values of the folder form. */
@@ -43,15 +42,15 @@ export function FolderDialog({
         })
       }
     >
-      <label className="block space-y-1.5">
-        <span className="block font-medium">{texts.name}</span>
+      <label className="ui-label">
+        <span className="font-medium">{texts.name}</span>
         <input
           name="name"
           required
           maxLength={200}
           pattern=".*\S.*"
           defaultValue={folder?.name}
-          className={FIELD}
+          className="ui-field"
         />
       </label>
       <FolderSelect
