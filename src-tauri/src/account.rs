@@ -34,11 +34,6 @@ pub fn access_token() -> Result<String, SaveError> {
     check(ACCOUNT.access_token())
 }
 
-/// Returns the identifier of the user.
-pub fn user_id() -> Result<String, SaveError> {
-    check(ACCOUNT.user_id())
-}
-
 /// Returns true if the app has a refresh token.
 pub fn is_signed_in() -> bool {
     ACCOUNT.is_signed_in().unwrap_or(false)

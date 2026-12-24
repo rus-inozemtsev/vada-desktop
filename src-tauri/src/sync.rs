@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use plotno_desktop::http::CLIENT;
+use plotno_desktop::{account::parse_user_id, http::CLIENT};
 use serde::Serialize;
 use tauri::AppHandle;
 
@@ -134,13 +134,13 @@ fn exchange() -> Result<(), SaveError> {
     let mut is_token_new = false;
     loop {
         let token = account::access_token()?;
-        let user_id = account::user_id()?;
-        profile::update(&user_id)?;
+        let user_id = parse_user_id(&token)?;
+        profile::update(&user_id, &token)?;
         let (changes, revision) = library::lock().changes_for(&user_id)?;
         match send(&token, &changes)? {
             (200, Some(contents)) => {
                 if library::lock().accept(contents, revision)? {
-                    return profile::mark_synced();
+                    return profile::mark_synced(&user_id);
                 }
             }
             (401, _) if !is_token_new => {

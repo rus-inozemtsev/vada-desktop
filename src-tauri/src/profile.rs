@@ -13,7 +13,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{account::ACCOUNT, error::SaveError};
+use crate::{
+    account::{self, ACCOUNT},
+    error::SaveError,
+};
 
 /// File with the profile.
 static PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -50,12 +53,20 @@ pub fn load() -> Profile {
 }
 
 /// Writes the profile to the file.
+///
+/// - replaces the file
+/// - deletes it if the user has signed out in the meantime
 fn save(profile: &Profile) -> Result<(), SaveError> {
     let Some(path) = PATH.get() else {
         return Ok(());
     };
     let text = serde_json::to_vec(profile).map_err(SaveError::other)?;
-    fs::write(path, text).map_err(SaveError::other)
+    fs::write(path, text).map_err(SaveError::other)?;
+    if account::is_signed_in() {
+        Ok(())
+    } else {
+        clear()
+    }
 }
 
 /// Deletes the profile from this computer.
@@ -66,12 +77,12 @@ pub fn clear() -> Result<(), SaveError> {
     }
 }
 
-/// Prepares the profile of the user who is signed in.
+/// Prepares the profile of the user to whom the access token belongs.
 ///
 /// - starts an empty profile if the saved one belongs to another user
 /// - requests the name and the email if they are not saved
 /// - leaves them empty if the request fails, so that the next synchronization repeats it
-pub fn update(user_id: &str) -> Result<(), SaveError> {
+pub fn update(user_id: &str, token: &str) -> Result<(), SaveError> {
     let mut profile = load();
     if profile.user_id == user_id && profile.user.email.is_some() {
         return Ok(());
@@ -82,7 +93,7 @@ pub fn update(user_id: &str) -> Result<(), SaveError> {
             ..Profile::default()
         };
     }
-    match ACCOUNT.request_profile() {
+    match ACCOUNT.request_profile_with(token) {
         Ok(user) => profile.user = user,
         Err(error) => eprintln!("Failed to load the name of the user: {error:?}"),
     }
@@ -90,8 +101,14 @@ pub fn update(user_id: &str) -> Result<(), SaveError> {
 }
 
 /// Remembers that the synchronization of the user has just succeeded.
-pub fn mark_synced() -> Result<(), SaveError> {
+///
+/// - does nothing if the saved profile no longer belongs to the user
+/// - saves the current time
+pub fn mark_synced(user_id: &str) -> Result<(), SaveError> {
     let mut profile = load();
+    if profile.user_id != user_id {
+        return Ok(());
+    }
     let time = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(SaveError::other)?;
