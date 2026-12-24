@@ -463,7 +463,7 @@ export function Manager({
               onClick={() => setIsTreeOpen(!isTreeOpen)}
               className="flex h-control w-full items-center gap-2 rounded-control border border-line px-3 outline-none focus-visible:ring-3 focus-visible:ring-foreground/30"
             >
-              <Icon name="folder" className="text-mark" />
+              <Icon name="folder" />
               <span className="truncate font-semibold">{heading}</span>
               <Icon
                 name="chevron"
@@ -550,7 +550,7 @@ export function Manager({
           )}
           {isLibraryEmpty && !query && !folder && (
             <EmptyState
-              picture={<Waves className="size-20" />}
+              picture={<Waves className="size-20 text-brand-text" />}
               text={texts.emptyHint}
             >
               <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans text-base font-semibold">

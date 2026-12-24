@@ -105,9 +105,9 @@ export function SettingsDialog({
       className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-dialog-wide rounded-panel bg-background p-6 text-sm text-foreground shadow-xl backdrop:bg-foreground/30"
     >
       <h2 className="text-lg font-semibold">{texts.settings}</h2>
-      <div className="mt-4 mb-6 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
+      <div className="mt-4 mb-8 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
         <SyncSection state={state} texts={texts} />
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-3">
           <h3 className="font-semibold">{texts.shortcut}</h3>
           <div className="flex items-center gap-2">
             <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans font-semibold">
@@ -172,7 +172,7 @@ export function SettingsDialog({
           type="button"
           tabIndex={0}
           onClick={() => setIsDeleting(true)}
-          className={`ml-auto text-danger ${QUIET_BUTTON}`}
+          className={`ml-auto text-danger! ${QUIET_BUTTON}`}
         >
           {texts.deleteData}
         </button>

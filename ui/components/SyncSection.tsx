@@ -37,7 +37,7 @@ export function SyncSection({ state, texts }: SyncSectionProps) {
 
   if (!state.isSignedIn) {
     return (
-      <section className="flex flex-col items-start gap-2">
+      <section className="flex flex-col items-start gap-3">
         <h3 className="font-semibold">{words.title}</h3>
         <p className="text-muted">{words.local}</p>
         <button

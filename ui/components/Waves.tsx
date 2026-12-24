@@ -29,7 +29,7 @@ export function Waves({ className, count = 3, label, isAnimated }: WavesProps) {
   return (
     <svg
       viewBox={`-0.7 -0.7 ${WAVE.length + 0.4} ${count * WAVE_STEP + 0.4}`}
-      className={`fill-none stroke-mark ${className}`}
+      className={`fill-none stroke-current ${className}`}
       strokeWidth={0.29}
       strokeLinecap="round"
       role={label ? "img" : undefined}

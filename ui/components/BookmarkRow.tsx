@@ -55,7 +55,7 @@ export function BookmarkRow({
     >
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-control border border-line bg-surface font-semibold text-mark uppercase"
+        className="grid size-9 shrink-0 place-items-center rounded-control border border-line bg-surface font-semibold uppercase"
       >
         {host[0]}
       </span>
