@@ -1,6 +1,6 @@
 [package]
 name = "vada"
-version = "0.4.4"
+version = "0.4.5"
 description = "Bookmark manager that saves the open browser page with a global shortcut"
 edition = "2024"
 license = "LicenseRef-PolyForm-Strict-1.0.0-with-additional-permissions"
