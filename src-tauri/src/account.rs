@@ -20,7 +20,7 @@ use crate::{
     config::{AUTH_URL, CLIENT_ID, VADA_URL},
     error::SaveError,
     http::{CLIENT, convert_error},
-    keychain,
+    keychain, profile,
 };
 
 /// Permissions that the app requests.
@@ -189,6 +189,7 @@ pub fn sign_out() -> Result<(), SaveError> {
     let refresh_token = keychain::load()?;
     *access = None;
     keychain::clear()?;
+    profile::clear()?;
     if let Some(token) = refresh_token {
         CLIENT
             .post(format!("{AUTH_URL}/oauth2/revoke"))

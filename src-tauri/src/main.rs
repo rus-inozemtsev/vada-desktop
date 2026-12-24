@@ -17,6 +17,7 @@ mod keychain;
 mod library;
 mod menu;
 mod messages;
+mod profile;
 mod shortcut;
 mod sync;
 mod tray;
@@ -44,6 +45,9 @@ const LOGIN_ARGUMENT: &str = "--login";
 
 /// Name of the file with the bookmarks.
 const LIBRARY_FILE: &str = "bookmarks.json";
+
+/// Name of the file with the name and the email of the user.
+const PROFILE_FILE: &str = "profile.json";
 
 /// Lock that is held while a page is being read.
 static READING: Mutex<()> = Mutex::new(());
@@ -173,6 +177,8 @@ fn main() {
                 process::exit(0);
             }
             library::open(app.path().app_data_dir()?.join(LIBRARY_FILE))
+                .map_err(|error| format!("{error:?}"))?;
+            profile::open(app.path().app_data_dir()?.join(PROFILE_FILE))
                 .map_err(|error| format!("{error:?}"))?;
             shortcut::start(app);
             menu::create(app)?;

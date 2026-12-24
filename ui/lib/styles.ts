@@ -9,6 +9,9 @@ export const DANGER_BUTTON = "bg-danger hover:bg-danger/85";
 export const QUIET_BUTTON =
   "inline-flex h-control shrink-0 items-center gap-2 rounded-control px-2.5 text-muted outline-none hover:bg-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset pointer-coarse:h-touch";
 
+/** Styles of a button in a section of the settings. */
+export const BORDERED_BUTTON = `border border-line bg-surface text-foreground ${QUIET_BUTTON}`;
+
 /** Styles of an input field in the bookmark manager. */
 export const FIELD =
   "h-control w-full rounded-control border border-field bg-surface px-3 outline-none focus-visible:border-foreground pointer-coarse:h-touch pointer-coarse:text-base";

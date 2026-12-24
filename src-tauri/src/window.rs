@@ -19,7 +19,9 @@ use crate::{
     install_update,
     library::{self, ChangeError, Contents, Saved},
     messages::TEXTS,
-    open_page, shortcut, sync, toggle_account, tray, updates,
+    open_page,
+    profile::{self, Profile, User},
+    shortcut, sync, toggle_account, tray, updates,
 };
 
 /// Label of the window.
@@ -59,8 +61,14 @@ pub struct State {
     language: &'static str,
     shortcut: String,
     is_signed_in: bool,
-    /// Whether the service has not received some changes because the exchange failed.
-    is_waiting: bool,
+    /// State of the exchange with the service.
+    sync: sync::Status,
+    /// Address of the service without the scheme.
+    server: &'static str,
+    #[serde(flatten)]
+    user: User,
+    /// Number of milliseconds between the Unix epoch and the latest successful exchange.
+    synced_at: Option<u64>,
     is_launched_at_login: bool,
     has_update: bool,
     version: String,
@@ -190,11 +198,21 @@ pub fn refresh(app: &AppHandle) {
 #[tauri::command(async)]
 pub fn get_state(app: AppHandle) -> State {
     let is_signed_in = account::is_signed_in();
+    let profile = if is_signed_in {
+        profile::load()
+    } else {
+        Profile::default()
+    };
     State {
         language: TEXTS.language,
         shortcut: shortcut::current_label(&app),
         is_signed_in,
-        is_waiting: is_signed_in && sync::has_failed() && library::lock().has_changes(),
+        sync: sync::status(),
+        server: VADA_URL
+            .split_once("://")
+            .map_or(VADA_URL, |(_, host)| host),
+        user: profile.user,
+        synced_at: profile.synced_at,
         is_launched_at_login: app.autolaunch().is_enabled().unwrap_or(false),
         has_update: updates::is_available(),
         version: app.package_info().version.to_string(),
@@ -347,6 +365,7 @@ pub fn run_action(app: AppHandle, action: &str) {
     match action {
         "account" => toggle_account(&app),
         "hide" => hide(&app),
+        "sync" => sync::request(),
         "website" => open_page(&app, VADA_URL.into()),
         "update" => install_update(&app),
         _ => eprintln!("Unknown action: {action}"),

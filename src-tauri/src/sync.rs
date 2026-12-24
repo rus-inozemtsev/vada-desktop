@@ -4,14 +4,14 @@
 
 use std::{
     sync::{
-        OnceLock,
-        atomic::{AtomicBool, Ordering},
+        Mutex, OnceLock, PoisonError,
         mpsc::{RecvTimeoutError, Sender, channel},
     },
     thread,
     time::Duration,
 };
 
+use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::{
@@ -20,7 +20,7 @@ use crate::{
     error::SaveError,
     http::{CLIENT, convert_error},
     library::{self, Changes, Contents},
-    tray, window,
+    profile, tray, window,
 };
 
 /// Interval between exchanges when nothing changes on this computer.
@@ -32,12 +32,32 @@ const MAX_ANSWER_SIZE: u64 = 256 * 1024 * 1024;
 /// Channel that starts an exchange.
 static REQUESTS: OnceLock<Sender<()>> = OnceLock::new();
 
-/// Whether the last exchange failed.
-static HAS_FAILED: AtomicBool = AtomicBool::new(false);
+/// State of the exchange with the service.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    /// The latest exchange succeeded.
+    Synced,
+    /// An exchange is in progress.
+    Syncing,
+    /// The service cannot be reached.
+    Offline,
+    /// The latest exchange failed for another reason.
+    Failed,
+}
 
-/// Returns true if the last exchange failed.
-pub fn has_failed() -> bool {
-    HAS_FAILED.load(Ordering::Relaxed)
+/// Current state of the exchange.
+static STATUS: Mutex<Status> = Mutex::new(Status::Syncing);
+
+/// Returns the state of the exchange.
+pub fn status() -> Status {
+    *STATUS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Replaces the state of the exchange and updates the window.
+fn set_status(app: &AppHandle, status: Status) {
+    *STATUS.lock().unwrap_or_else(PoisonError::into_inner) = status;
+    window::refresh(app);
 }
 
 /// Asks the background thread to exchange the changes with the service.
@@ -61,13 +81,20 @@ pub fn start(app: &AppHandle) {
     thread::spawn(move || {
         loop {
             if account::is_signed_in() {
+                set_status(&app, Status::Syncing);
                 let result = exchange();
-                HAS_FAILED.store(result.is_err(), Ordering::Relaxed);
-                if let Err(error) = result {
+                if let Err(error) = &result {
                     eprintln!("Failed to exchange the bookmarks: {error:?}");
                 }
                 tray::refresh(&app);
-                window::refresh(&app);
+                set_status(
+                    &app,
+                    match result {
+                        Ok(()) => Status::Synced,
+                        Err(SaveError::Offline) => Status::Offline,
+                        Err(_) => Status::Failed,
+                    },
+                );
             }
             if receiver.recv_timeout(INTERVAL) == Err(RecvTimeoutError::Disconnected) {
                 return;
@@ -109,11 +136,12 @@ fn exchange() -> Result<(), SaveError> {
     loop {
         let token = account::access_token()?;
         let user_id = account::user_id(&token)?;
+        profile::update(&user_id, &token)?;
         let (changes, revision) = library::lock().changes_for(&user_id)?;
         match send(&token, &changes)? {
             (200, Some(contents)) => {
                 if library::lock().accept(contents, revision)? {
-                    return Ok(());
+                    return profile::mark_synced();
                 }
             }
             (401, _) if !is_token_new => {
@@ -134,7 +162,8 @@ mod tests {
     #[ignore = "needs the service and an auth server that signs in without a user"]
     fn moves_local_bookmarks_to_the_account() {
         let path = std::env::temp_dir().join(format!("vada-{}.json", uuid::Uuid::new_v4()));
-        library::open(path).unwrap();
+        library::open(path.clone()).unwrap();
+        profile::open(path.with_extension("profile.json")).unwrap();
         let folder = library::lock().add_folder("Offline", None).unwrap();
         library::lock()
             .add_bookmark("https://example.com/offline", "Offline", Some(folder))
@@ -147,6 +176,8 @@ mod tests {
         })
         .unwrap();
         exchange().unwrap();
+        let profile = profile::load();
+        assert!(profile.user.email.is_some() && profile.synced_at.is_some());
         account::expire_access_token();
         exchange().unwrap();
         let library = library::lock();
@@ -160,6 +191,7 @@ mod tests {
         };
         assert!(is_saved("https://example.com/offline"));
         account::sign_out().unwrap();
+        assert_eq!(profile::load(), profile::Profile::default());
         assert!(is_saved("https://example.com/offline"));
     }
 }

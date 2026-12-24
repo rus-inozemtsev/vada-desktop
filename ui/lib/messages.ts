@@ -42,7 +42,6 @@ export interface Texts {
     switchList: string;
   };
   launchAtLogin: string;
-  localOnly: string;
   menuBar: string;
   more: string;
   name: string;
@@ -59,11 +58,24 @@ export interface Texts {
   shortcuts: string;
   signIn: string;
   signOut: string;
+  sync: {
+    title: string;
+    synced: string;
+    syncing: string;
+    offline: string;
+    failed: string;
+    offlineReason: string;
+    failedReason: string;
+    server: string;
+    last: string;
+    never: string;
+    now: string;
+    retry: string;
+    local: string;
+  };
   subfolder: string;
-  synced: string;
   topLevel: string;
   update: string;
-  waiting: string;
   website: string;
 }
 
@@ -111,8 +123,6 @@ export const messages: Record<Language, Texts> = {
       switchList: "Go to the folders or the bookmarks",
     },
     launchAtLogin: "Open at login",
-    localOnly:
-      "Your bookmarks are on this Mac only. Sign in to have them on all your devices.",
     menuBar:
       "Vada also lives in the menu bar: look for the wave of cross-stitches at the top of the screen.",
     more: "Show more",
@@ -131,12 +141,26 @@ export const messages: Record<Language, Texts> = {
     shortcuts: "Keys",
     signIn: "Sign in",
     signOut: "Sign out",
+    sync: {
+      title: "Sync",
+      synced: "Synced",
+      syncing: "Syncing…",
+      offline: "No connection",
+      failed: "Could not sync",
+      offlineReason:
+        "There is no connection to the server. The changes are on this Mac and will be sent later.",
+      failedReason:
+        "The server answered with an error. The changes are on this Mac and will be sent later.",
+      server: "Server",
+      last: "Last sync",
+      never: "Not yet",
+      now: "Sync now",
+      retry: "Try again",
+      local: "The data is only on this Mac",
+    },
     subfolder: "Folder inside",
-    synced: "Your bookmarks are in your account and on this Mac.",
     topLevel: "At the top level",
     update: "Update",
-    waiting:
-      "No connection to the account. The changes are on this Mac and will be sent later.",
     website: "Open the website",
   },
   be: {
@@ -181,8 +205,6 @@ export const messages: Record<Language, Texts> = {
       switchList: "Перайсці да папак або закладак",
     },
     launchAtLogin: "Запускаць пры ўваходзе ў сістэму",
-    localOnly:
-      "Закладкі захоўваюцца толькі на гэтым Mac. Увайдзіце, каб яны былі на ўсіх прыладах.",
     menuBar:
       "Vada жыве і ў радку меню: шукайце хвалю з крыжыкаў уверсе экрана.",
     more: "Паказаць яшчэ",
@@ -200,12 +222,26 @@ export const messages: Record<Language, Texts> = {
     shortcuts: "Клавішы",
     signIn: "Увайсці",
     signOut: "Выйсці",
+    sync: {
+      title: "Сінхранізацыя",
+      synced: "Сінхранізавана",
+      syncing: "Сінхранізуем…",
+      offline: "Няма сувязі",
+      failed: "Не атрымалася сінхранізаваць",
+      offlineReason:
+        "Няма сувязі з серверам. Змены захаваныя на гэтым Mac і будуць адпраўленыя пазней.",
+      failedReason:
+        "Сервер адказаў памылкай. Змены захаваныя на гэтым Mac і будуць адпраўленыя пазней.",
+      server: "Сервер",
+      last: "Апошняя сінхранізацыя",
+      never: "Яшчэ не было",
+      now: "Сінхранізаваць зараз",
+      retry: "Паспрабаваць яшчэ раз",
+      local: "Даныя толькі на гэтым Mac",
+    },
     subfolder: "Папка ўнутры",
-    synced: "Закладкі захоўваюцца ў акаўнце і на гэтым Mac.",
     topLevel: "На верхнім узроўні",
     update: "Абнавіць",
-    waiting:
-      "Няма сувязі з акаўнтам. Змены захаваныя на гэтым Mac і адправяцца пазней.",
     website: "Адкрыць сайт",
   },
   ru: {
@@ -250,8 +286,6 @@ export const messages: Record<Language, Texts> = {
       switchList: "Перейти к папкам или закладкам",
     },
     launchAtLogin: "Запускать при входе в систему",
-    localOnly:
-      "Закладки хранятся только на этом Mac. Войдите, чтобы они были на всех устройствах.",
     menuBar:
       "Vada живёт и в строке меню: ищите волну из крестиков вверху экрана.",
     more: "Показать ещё",
@@ -269,12 +303,26 @@ export const messages: Record<Language, Texts> = {
     shortcuts: "Клавиши",
     signIn: "Войти",
     signOut: "Выйти",
+    sync: {
+      title: "Синхронизация",
+      synced: "Синхронизировано",
+      syncing: "Синхронизируем…",
+      offline: "Нет связи",
+      failed: "Не удалось синхронизировать",
+      offlineReason:
+        "Нет связи с сервером. Изменения сохранены на этом Mac и уйдут позже.",
+      failedReason:
+        "Сервер ответил ошибкой. Изменения сохранены на этом Mac и уйдут позже.",
+      server: "Сервер",
+      last: "Последняя синхронизация",
+      never: "Ещё не было",
+      now: "Синхронизировать сейчас",
+      retry: "Попробовать ещё раз",
+      local: "Данные только на этом Mac",
+    },
     subfolder: "Папка внутри",
-    synced: "Закладки хранятся в аккаунте и на этом Mac.",
     topLevel: "На верхнем уровне",
     update: "Обновить",
-    waiting:
-      "Нет связи с аккаунтом. Изменения сохранены на этом Mac и отправятся позже.",
     website: "Открыть сайт",
   },
 };

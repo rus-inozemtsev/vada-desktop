@@ -31,13 +31,21 @@ export interface Contents {
   bookmarks: Bookmark[];
 }
 
+/** State of the exchange with the service. */
+export type SyncStatus = "failed" | "offline" | "synced" | "syncing";
+
 /** State of the app. */
 export interface State {
   language: Language;
   shortcut: string;
   isSignedIn: boolean;
-  /** Whether the service has not received some changes because the exchange failed. */
-  isWaiting: boolean;
+  sync: SyncStatus;
+  /** Address of the service without the scheme. */
+  server: string;
+  name: string | null;
+  email: string | null;
+  /** Number of milliseconds between the Unix epoch and the latest successful exchange. */
+  syncedAt: number | null;
   isLaunchedAtLogin: boolean;
   hasUpdate: boolean;
   version: string;
@@ -53,7 +61,7 @@ export type Change =
   | { kind: "deleteFolder"; id: string };
 
 /** Action of the settings. */
-type Action = "account" | "hide" | "update" | "website";
+type Action = "account" | "hide" | "sync" | "update" | "website";
 
 /** Returns the state of the app. */
 export function getState(): Promise<State> {

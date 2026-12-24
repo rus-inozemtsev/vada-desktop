@@ -4,6 +4,8 @@
  */
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { SyncSection } from "@/components/SyncSection";
+import { isCommand } from "@/lib/keys";
 import type { Texts } from "@/lib/messages";
 import {
   deleteData,
@@ -12,10 +14,7 @@ import {
   setShortcut,
   type State,
 } from "@/lib/native";
-import { ACTION_BUTTON, QUIET_BUTTON } from "@/lib/styles";
-
-/** Styles of a button in a section of the settings. */
-const BORDERED_BUTTON = `border border-line bg-surface text-foreground ${QUIET_BUTTON}`;
+import { ACTION_BUTTON, BORDERED_BUTTON, QUIET_BUTTON } from "@/lib/styles";
 
 /** Codes of the modifier keys. */
 const MODIFIER_CODE = /^(Control|Alt|Shift|Meta)(Left|Right)$/;
@@ -29,7 +28,7 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-/** Settings: the account, the shortcut, the launch at login and the version. */
+/** Settings: the synchronization, the shortcut, the launch at login and the version. */
 export function SettingsDialog({
   state,
   texts,
@@ -61,12 +60,17 @@ export function SettingsDialog({
   /**
    * Reads a new shortcut from a key press.
    *
+   * - outside the mode handles only the keys of the sign-in
    * - waits for a key that is not a modifier
    * - leaves the mode without a change if the key is Escape
    * - sends the shortcut to the app
    */
   const record = (event: KeyboardEvent) => {
     if (!isRecording) {
+      if (event.code === "KeyL" && event.shiftKey && isCommand(event)) {
+        event.preventDefault();
+        void runAction("account");
+      }
       return;
     }
     event.preventDefault();
@@ -87,8 +91,6 @@ export function SettingsDialog({
     void change(() => setShortcut(keys.filter(Boolean).join("+")));
   };
 
-  const accountText = state.isWaiting ? texts.waiting : texts.synced;
-
   return (
     <dialog
       ref={ref}
@@ -104,30 +106,7 @@ export function SettingsDialog({
     >
       <h2 className="text-lg font-semibold">{texts.settings}</h2>
       <div className="mt-4 mb-6 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
-        <section className="flex flex-col items-start gap-2">
-          <h3 className="font-semibold">{texts.account}</h3>
-          <p className="text-muted">
-            {state.isSignedIn ? accountText : texts.localOnly}
-          </p>
-          <div className="mt-1 flex gap-2">
-            <button
-              type="button"
-              tabIndex={0}
-              onClick={() => void runAction("account")}
-              className={BORDERED_BUTTON}
-            >
-              {state.isSignedIn ? texts.signOut : texts.signIn}
-            </button>
-            <button
-              type="button"
-              tabIndex={0}
-              onClick={() => void runAction("website")}
-              className={BORDERED_BUTTON}
-            >
-              {texts.website}
-            </button>
-          </div>
-        </section>
+        <SyncSection state={state} texts={texts} />
         <section className="flex flex-col gap-2">
           <h3 className="font-semibold">{texts.shortcut}</h3>
           <div className="flex items-center gap-2">

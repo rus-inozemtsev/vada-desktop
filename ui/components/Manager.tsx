@@ -279,7 +279,10 @@ export function Manager({
   const isEmpty = bookmarks.length === 0;
   const isLibraryEmpty = allBookmarks.length === 0;
 
-  const accountBadge = state.isWaiting ? texts.waitingBadge : texts.syncedBadge;
+  const accountBadge =
+    state.sync === "offline" || state.sync === "failed"
+      ? texts.waitingBadge
+      : texts.syncedBadge;
 
   const addButton = (
     <button

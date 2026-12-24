@@ -2,7 +2,7 @@
   "name": "vada-desktop",
   "license": "Apache-2.0",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "scripts": {
     "icons": "bun scripts/icons.ts",
