@@ -28,17 +28,20 @@ import {
 import { errorText, type Texts } from "@/lib/messages";
 import {
   type Bookmark,
+  type Browser,
   type Change,
   changeContents,
   type Contents,
   type Folder,
   holdChange,
+  openInBrowser,
   runAction,
   type Section,
   type State,
 } from "@/lib/native";
 import { selectBookmarks } from "@/lib/search";
 import { ACTION_BUTTON, FIELD, KEY, QUIET_BUTTON } from "@/lib/styles";
+import { useBrowsers } from "@/lib/use-browsers";
 import { useRemoval } from "@/lib/use-removal";
 import { useShortcuts } from "@/lib/use-shortcuts";
 
@@ -77,6 +80,7 @@ export function Manager({
 
   const [isTreeOpen, setIsTreeOpen] = useState(false);
   const removal = useRemoval();
+  const browsers = useBrowsers();
 
   /** Returns a folder, or its parent if the folder is being deleted. */
   const visibleFolder = (id: string | null): string | null =>
@@ -166,6 +170,15 @@ export function Manager({
     void holdChange(change);
   };
 
+  const openIn = async ({ id }: Bookmark, browser: Browser) => {
+    setNotice("");
+    try {
+      await openInBrowser(id, browser.id);
+    } catch (error) {
+      setNotice(errorText(texts, String(error)));
+    }
+  };
+
   const removeBookmark = ({ id }: Bookmark) => {
     const moveFocus = focusAfterRemoval(id);
     remove({ kind: "deleteBookmark", id }, () =>
@@ -238,6 +251,14 @@ export function Manager({
       ),
     onRemove: () => withFocused(removeBookmark, removeFolder),
     onUndo: removal.undo,
+    onOpenInBrowser: (index) => {
+      const id = focusedBookmark();
+      const bookmark = allBookmarks.find((item) => item.id === id);
+      const browser = browsers[index];
+      if (bookmark && browser) {
+        void openIn(bookmark, browser);
+      }
+    },
     onShowSections: () => {
       setIsTreeOpen(true);
       setTimeout(focusSections);
@@ -501,6 +522,8 @@ export function Manager({
                   }
                   language={state.language}
                   texts={texts}
+                  browsers={browsers}
+                  onOpenIn={(browser) => void openIn(bookmark, browser)}
                   onEdit={() => setForm({ kind: "bookmark", bookmark })}
                   onRemove={() => removeBookmark(bookmark)}
                 />

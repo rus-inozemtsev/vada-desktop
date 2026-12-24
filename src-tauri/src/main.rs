@@ -5,6 +5,7 @@
 
 mod account;
 mod browser;
+mod browsers;
 mod callback;
 mod clipboard;
 mod config;
@@ -162,7 +163,9 @@ fn main() {
             window::change_contents,
             window::hold_change,
             window::delete_data,
-            window::open_bookmark
+            window::open_bookmark,
+            window::get_browsers,
+            window::open_in_browser,
         ])
         .setup(|app| {
             let app = app.handle();

@@ -22,6 +22,8 @@ interface ShortcutActions {
   onRemove: () => void;
   /** Returns the item that was just deleted. */
   onUndo: () => void;
+  /** Opens the bookmark that has the focus in the browser with this position. */
+  onOpenInBrowser: (index: number) => void;
   onShowHelp: () => void;
   /** Opens the hidden list of the sections and moves the focus there. */
   onShowSections: () => void;
@@ -92,6 +94,10 @@ export function useShortcuts(actions: ShortcutActions): void {
             End: () => moveFocusToEdge("last"),
             Escape: actions.onEscape,
           };
+    }
+    const digit = /^Digit([1-9])$/.exec(code)?.[1];
+    if (digit && isCommand(event) && !shiftKey) {
+      keys = { [code]: () => actions.onOpenInBrowser(Number(digit) - 1) };
     }
     const action = keys[code];
     const isSelect = event.target instanceof HTMLSelectElement;

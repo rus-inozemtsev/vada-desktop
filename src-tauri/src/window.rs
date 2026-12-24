@@ -14,6 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     account,
+    browsers::{self, Browser},
     config::VADA_URL,
     install_update,
     library::{self, ChangeError, Contents, Saved},
@@ -289,15 +290,34 @@ pub fn delete_data(app: AppHandle) -> Result<(), &'static str> {
 /// Opens a bookmark in the default browser.
 #[tauri::command(async)]
 pub fn open_bookmark(app: AppHandle, id: Uuid) {
-    let url = library::lock()
+    if let Some(url) = find_address(id) {
+        open_page(&app, url);
+    }
+}
+
+/// Returns the address of a bookmark.
+fn find_address(id: Uuid) -> Option<String> {
+    library::lock()
         .contents()
         .bookmarks
         .iter()
         .find(|bookmark| bookmark.id == id)
-        .map(|bookmark| bookmark.url.clone());
-    if let Some(url) = url {
-        open_page(&app, url);
-    }
+        .map(|bookmark| bookmark.url.clone())
+}
+
+/// Returns the installed browsers.
+#[tauri::command(async)]
+pub fn get_browsers() -> Vec<Browser> {
+    browsers::list()
+}
+
+/// Opens a bookmark in one of the installed browsers and returns the code of the error if it fails.
+#[tauri::command(async)]
+pub fn open_in_browser(id: Uuid, browser: &str) -> Result<(), &'static str> {
+    find_address(id)
+        .filter(|url| browsers::open(browser, url))
+        .map(|_| ())
+        .ok_or("internal")
 }
 
 /// Replaces the shortcut and returns the text of the error if it fails.

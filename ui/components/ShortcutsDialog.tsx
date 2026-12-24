@@ -28,6 +28,7 @@ export function ShortcutsDialog({ texts, onClose }: ShortcutsDialogProps) {
     [["⌘N", "N"], texts.addBookmark],
     [["F"], texts.newFolder],
     [["Enter"], keys.open],
+    [["⌘1…9"], texts.openInBrowser],
     [["⌘E", "E"], texts.edit],
     [["⌘↩"], texts.save],
     [["⌘⌫", "⌫"], texts.remove],
@@ -39,7 +40,6 @@ export function ShortcutsDialog({ texts, onClose }: ShortcutsDialogProps) {
     [["⇧⌘L"], keys.account],
     [["⌘U"], texts.update],
     [["⇧⌘O"], texts.website],
-    [["⌘W"], keys.closeWindow],
     [["⌘/", "?"], texts.shortcuts],
   ];
 

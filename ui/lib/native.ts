@@ -80,6 +80,24 @@ export function deleteData(): Promise<void> {
   return invoke("delete_data");
 }
 
+/** Installed browser. */
+export interface Browser {
+  id: string;
+  name: string;
+  /** Address of the picture with the icon. */
+  icon: string;
+}
+
+/** Returns the installed browsers. */
+export function getBrowsers(): Promise<Browser[]> {
+  return invoke("get_browsers");
+}
+
+/** Opens a bookmark in one of the installed browsers. */
+export function openInBrowser(id: string, browser: string): Promise<void> {
+  return invoke("open_in_browser", { id, browser });
+}
+
 /** Opens a bookmark in the default browser. */
 export function openBookmark(id: string): Promise<void> {
   return invoke("open_bookmark", { id });

@@ -10,6 +10,8 @@ export interface Texts {
   all: string;
   cancel: string;
   changeShortcut: string;
+  openIn: string;
+  openInBrowser: string;
   checkUpdates: string;
   deleteData: string;
   deleteDataHint: string;
@@ -33,7 +35,6 @@ export interface Texts {
   keys: {
     account: string;
     close: string;
-    closeWindow: string;
     done: string;
     move: string;
     open: string;
@@ -76,6 +77,8 @@ export const messages: Record<Language, Texts> = {
     all: "All bookmarks",
     cancel: "Cancel",
     changeShortcut: "Change",
+    openIn: "Open in",
+    openInBrowser: "Open in another browser",
     checkUpdates: "Check for updates",
     deleteData: "Delete the data",
     deleteDataHint:
@@ -101,7 +104,6 @@ export const messages: Record<Language, Texts> = {
     keys: {
       account: "Sign in or out",
       close: "Clear the search or hide the window",
-      closeWindow: "Close the window",
       done: "Done",
       move: "Move through the list",
       open: "Open",
@@ -145,6 +147,8 @@ export const messages: Record<Language, Texts> = {
     all: "Усе закладкі",
     cancel: "Скасаваць",
     changeShortcut: "Змяніць",
+    openIn: "Адкрыць у",
+    openInBrowser: "Адкрыць у іншым браўзеры",
     checkUpdates: "Праверыць абнаўленні",
     deleteData: "Выдаліць даныя",
     deleteDataHint:
@@ -170,7 +174,6 @@ export const messages: Record<Language, Texts> = {
     keys: {
       account: "Увайсці або выйсці",
       close: "Ачысціць пошук або схаваць акно",
-      closeWindow: "Закрыць акно",
       done: "Гатова",
       move: "Рухацца па спісе",
       open: "Адкрыць",
@@ -213,6 +216,8 @@ export const messages: Record<Language, Texts> = {
     all: "Все закладки",
     cancel: "Отмена",
     changeShortcut: "Изменить",
+    openIn: "Открыть в",
+    openInBrowser: "Открыть в другом браузере",
     checkUpdates: "Проверить обновления",
     deleteData: "Удалить данные",
     deleteDataHint:
@@ -238,7 +243,6 @@ export const messages: Record<Language, Texts> = {
     keys: {
       account: "Войти или выйти",
       close: "Очистить поиск или спрятать окно",
-      closeWindow: "Закрыть окно",
       done: "Готово",
       move: "Двигаться по списку",
       open: "Открыть",

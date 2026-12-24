@@ -1,6 +1,6 @@
 # Vada for Mac
 
-A bookmark manager that saves the page open in the browser with a shortcut. It works offline and without an account. With an account of [Vada](https://github.com/rus-inozemtsev/vada) the same bookmarks are on all devices and at <https://vada.plotno.by>. It is built with [Tauri](https://v2.tauri.app) and lives in the menu bar.
+A bookmark manager that saves the page open in the browser with a shortcut. It works offline and without an account. With an account of [Vada](https://github.com/rus-inozemtsev/vada) the same bookmarks are on all devices and at <https://vada.plotno.by>. A bookmark opens in the default browser or in any other installed one. It is built with [Tauri](https://v2.tauri.app) and lives in the Dock and in the menu bar.
 
 ## Use
 

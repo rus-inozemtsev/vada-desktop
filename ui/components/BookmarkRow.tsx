@@ -2,10 +2,11 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
  * @see https://tailwindcss.com/docs/hover-focus-and-other-states#styling-based-on-parent-state
  */
+import { BrowserButton } from "@/components/BrowserButton";
 import { IconButton } from "@/components/IconButton";
 import { startDrag } from "@/lib/drag";
 import type { Language, Texts } from "@/lib/messages";
-import { type Bookmark, openBookmark } from "@/lib/native";
+import { type Bookmark, type Browser, openBookmark } from "@/lib/native";
 
 /** Properties of the bookmark row. */
 interface BookmarkRowProps {
@@ -14,6 +15,9 @@ interface BookmarkRowProps {
   folderName?: string;
   language: Language;
   texts: Texts;
+  /** Installed browsers. */
+  browsers: Browser[];
+  onOpenIn: (browser: Browser) => void;
   onEdit: () => void;
   onRemove: () => void;
 }
@@ -35,6 +39,8 @@ export function BookmarkRow({
   folderName,
   language,
   texts,
+  browsers,
+  onOpenIn,
   onEdit,
   onRemove,
 }: BookmarkRowProps) {
@@ -77,6 +83,15 @@ export function BookmarkRow({
           {formatDate(bookmark.createdAt, language)}
         </time>
         <div className="flex opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+          {browsers.map((browser, index) => (
+            <BrowserButton
+              key={browser.id}
+              browser={browser}
+              label={`${texts.openIn} ${browser.name}`}
+              shortcut={index < 9 ? `⌘${index + 1}` : undefined}
+              onClick={() => onOpenIn(browser)}
+            />
+          ))}
           <IconButton icon="edit" label={texts.edit} onClick={onEdit} />
           <IconButton icon="remove" label={texts.remove} onClick={onRemove} />
         </div>
