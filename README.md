@@ -56,7 +56,7 @@ cargo clippy --all-targets -- -D warnings && cargo test
 
 ## License
 
-[PolyForm Strict License 1.0.0](LICENSE).
+[PolyForm Strict License 1.0.0](LICENSE) with [additional permissions](ADDITIONAL-PERMISSIONS.md).
 
 ## Release
 
