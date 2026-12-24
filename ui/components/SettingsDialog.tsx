@@ -5,6 +5,7 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SyncSection } from "@/components/SyncSection";
+import { ThemeField } from "@/components/ThemeField";
 import { isCommand } from "@/lib/keys";
 import type { Texts } from "@/lib/app-messages";
 import {
@@ -26,7 +27,7 @@ interface SettingsDialogProps {
   onChange: () => Promise<void>;
 }
 
-/** Settings: the synchronization, the shortcut, the launch at login and the version. */
+/** Settings: the synchronization, the shortcut, the theme, the launch at login and the version. */
 export function SettingsDialog({
   state,
   texts,
@@ -126,6 +127,7 @@ export function SettingsDialog({
           </div>
           <p className="text-muted">{texts.menuBar}</p>
         </section>
+        <ThemeField texts={texts.theme} />
         <label className="flex-row items-center gap-2">
           <input
             type="checkbox"

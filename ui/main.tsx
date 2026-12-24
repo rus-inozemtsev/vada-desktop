@@ -5,6 +5,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "@/components/App";
 import { loadLibrary } from "@/lib/library";
 import { getState } from "@/lib/native";
+import { startTheme } from "@/lib/window-theme";
+
+startTheme();
 
 const [state] = await Promise.all([getState(), loadLibrary()]);
 document.documentElement.lang = state.language;

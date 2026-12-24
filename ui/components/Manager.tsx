@@ -1,10 +1,9 @@
 /**
  * @see https://v2.tauri.app/learn/window-customization/#manual-implementation-of-data-tauri-drag-region
- * @see https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using
  */
-import { AccountBadge } from "@/components/AccountBadge";
+import { AccountButton } from "@/components/AccountButton";
+import { AccountMenu } from "@/components/AccountMenu";
 import { ActionButton } from "@/components/ActionButton";
-import { AddButton } from "@/components/AddButton";
 import { BookmarkList } from "@/components/BookmarkList";
 import { BottomBar } from "@/components/BottomBar";
 import { BrowserButton } from "@/components/BrowserButton";
@@ -14,14 +13,14 @@ import { Icon } from "@/components/Icon";
 import { Keyboard } from "@/components/Keyboard";
 import { Keys } from "@/components/Keys";
 import { SearchField } from "@/components/SearchField";
-import { SectionHeading } from "@/components/SectionHeading";
 import { Sections } from "@/components/Sections";
+import { Shell } from "@/components/Shell";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
+import { Toolbar } from "@/components/Toolbar";
 import { UndoNotice } from "@/components/UndoNotice";
 import { Waves } from "@/components/Waves";
 import { runAction as runCommonAction, runChange } from "@/lib/actions";
 import type { Texts } from "@/lib/app-messages";
-import { SECTIONS_PANEL } from "@/lib/element-ids";
 import { focusedBookmark } from "@/lib/focus";
 import {
   type Browser,
@@ -61,7 +60,8 @@ function browserCommands(browsers: Browser[]): Commands {
 /** Bookmarks with the folder tree and the search. */
 export function Manager({ state, texts }: ManagerProps) {
   const browsers = useBrowsers();
-  const isWaiting = state.sync === "offline" || state.sync === "failed";
+  const isWaiting =
+    state.isSignedIn && (state.sync === "offline" || state.sync === "failed");
 
   const addButton = (
     <ActionButton action="addBookmark" className="ui-button ui-button-primary">
@@ -75,152 +75,114 @@ export function Manager({ state, texts }: ManagerProps) {
     <Sections {...FIRST_SCREEN} locale={state.language} texts={texts} />
   );
 
-  const tools = (
-    <div className="flex flex-col border-t border-line px-1 py-2">
-      <ActionButton
-        action="openShortcuts"
-        aria-keyshortcuts="?"
-        className="ui-button ui-button-quiet justify-start"
-      >
-        <Icon name="keyboard" />
-        <span className="truncate">{texts.shortcuts}</span>
-        <Keys className="ui-key ml-auto">?</Keys>
-      </ActionButton>
-      <ActionButton
-        action="openSettings"
-        aria-keyshortcuts="Meta+,"
-        className="ui-button ui-button-quiet justify-start"
-      >
-        <Icon name="settings" />
-        {texts.settings}
-        <Keys className="ui-key ml-auto">⌘,</Keys>
-      </ActionButton>
-      {state.isSignedIn ? (
-        <AccountBadge
-          name={state.name}
-          email={state.email}
-          status={isWaiting ? texts.waitingBadge : texts.syncedBadge}
-        />
-      ) : (
-        <p className="truncate px-3 pt-1.5 pb-1 text-xs text-muted">
-          {texts.localBadge}
-        </p>
-      )}
-    </div>
+  const accountButton = (isCompact: boolean) => (
+    <AccountButton
+      user={state.isSignedIn ? state : null}
+      label={state.isSignedIn ? texts.account : texts.signedOut}
+      isCompact={isCompact}
+    />
   );
 
   return (
-    <div className="flex h-screen flex-col">
-      <header data-tauri-drag-region className="window-header gap-2">
-        <span
-          data-tauri-drag-region
-          className="window-name shrink-0 pr-2 md:w-[calc(var(--sidebar-width)-var(--window-name-inset)+0.5rem)]"
-        >
-          Vada
-        </span>
-        <div className="relative min-w-0 flex-1 md:max-w-xl [&_.ui-field]:h-8">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-          />
-          <SearchField label={texts.search} />
-          <Keys className="ui-key pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden">
-            /
-          </Keys>
-        </div>
-        <AddButton {...FIRST_SCREEN} className="h-8 max-md:hidden">
-          <Icon name="add" />
-          {texts.add}
-        </AddButton>
-      </header>
-
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-sidebar shrink-0 flex-col border-r border-line md:flex">
-          <nav
-            aria-label={texts.folders}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 py-1"
-          >
-            {sections}
-          </nav>
-          {tools}
-        </aside>
-
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-pb-[var(--bottom-bar,0px)] px-1 pt-1 pb-[calc(var(--bottom-bar,0px)+1rem)]">
-          <SectionHeading {...FIRST_SCREEN} texts={texts} />
-          <BookmarkList
+    <>
+      <Shell
+        heading={
+          <div data-tauri-drag-region className="window-header -mx-2">
+            <span data-tauri-drag-region className="window-name">
+              Vada
+            </span>
+          </div>
+        }
+        search={<SearchField label={texts.keys.search} />}
+        sectionsLabel={texts.folders}
+        sections={sections}
+        status={
+          <span className={isWaiting ? "text-danger" : "text-muted"}>
+            {state.isSignedIn ? texts.sync[state.sync] : texts.localBadge}
+          </span>
+        }
+        account={accountButton(false)}
+        header={
+          <div className="md:hidden">
+            <header
+              data-tauri-drag-region
+              className="window-header gap-2 border-b border-line"
+            >
+              <span data-tauri-drag-region className="window-name pr-2">
+                Vada
+              </span>
+              <SearchField label={texts.search} hasBorder />
+              {accountButton(true)}
+            </header>
+          </div>
+        }
+        toolbar={<Toolbar {...FIRST_SCREEN} texts={texts} />}
+        bottomBar={
+          <BottomBar
             {...FIRST_SCREEN}
-            locale={state.language}
-            texts={texts}
-            onOpen={({ id }) => void openBookmark(id)}
-            renderActions={({ id }) =>
-              browsers.map((browser, index) => (
-                <BrowserButton
-                  key={browser.id}
-                  browser={browser}
-                  label={`${texts.openIn} ${browser.name}`}
-                  shortcut={index < 9 ? `⌘${index + 1}` : undefined}
-                  onClick={() =>
-                    void runChange(() => openInBrowser(id, browser.id))
-                  }
-                />
-              ))
-            }
-            empty={{
-              library: (
-                <EmptyState
-                  picture={<Waves className="size-20 text-brand-text" />}
-                  text={texts.emptyHint}
-                >
-                  <kbd className="ui-key">{state.shortcut}</kbd>
-                  {addButton}
-                </EmptyState>
-              ),
-              folder: (
-                <EmptyState
-                  picture={<Icon name="folder" className="size-5" />}
-                  text={texts.emptyFolder}
-                >
-                  {addButton}
-                </EmptyState>
-              ),
-              search: (
-                <EmptyState
-                  picture={<Icon name="search" className="size-5" />}
-                  text={texts.notFound}
-                >
-                  <ActionButton
-                    action="clearSearch"
-                    className="ui-button ui-button-quiet"
-                  >
-                    {texts.clearSearch}
-                  </ActionButton>
-                </EmptyState>
-              ),
+            texts={{
+              bookmarks: texts.bookmarks,
+              folders: texts.folders,
+              add: texts.add,
             }}
           />
-        </main>
-      </div>
-
-      <BottomBar
-        {...FIRST_SCREEN}
-        texts={{
-          bookmarks: texts.bookmarks,
-          folders: texts.folders,
-          add: texts.add,
-        }}
-      />
-      <nav
-        id={SECTIONS_PANEL}
-        popover="auto"
-        aria-label={texts.folders}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-3/4 w-full max-w-none flex-col rounded-t-panel border-t border-line bg-window px-2 pt-3 text-sm text-foreground shadow-xl backdrop:bg-shade open:flex"
+        }
       >
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1 pb-3">
-          {sections}
-        </div>
-        {tools}
-      </nav>
-
+        <BookmarkList
+          {...FIRST_SCREEN}
+          locale={state.language}
+          texts={texts}
+          onOpen={({ id }) => void openBookmark(id)}
+          renderActions={({ id }) =>
+            browsers.map((browser, index) => (
+              <BrowserButton
+                key={browser.id}
+                browser={browser}
+                label={`${texts.openIn} ${browser.name}`}
+                shortcut={index < 9 ? `⌘${index + 1}` : undefined}
+                onClick={() =>
+                  void runChange(() => openInBrowser(id, browser.id))
+                }
+              />
+            ))
+          }
+          empty={{
+            library: (
+              <EmptyState
+                picture={
+                  <Waves className="size-20 text-brand-text app-dark:text-brand-tile" />
+                }
+                text={texts.emptyHint}
+              >
+                <kbd className="ui-key">{state.shortcut}</kbd>
+                {addButton}
+              </EmptyState>
+            ),
+            folder: (
+              <EmptyState
+                picture={<Icon name="folder" className="size-5" />}
+                text={texts.emptyFolder}
+              >
+                {addButton}
+              </EmptyState>
+            ),
+            search: (
+              <EmptyState
+                picture={<Icon name="search" className="size-5" />}
+                text={texts.notFound}
+              >
+                <ActionButton
+                  action="clearSearch"
+                  className="ui-button ui-button-quiet"
+                >
+                  {texts.clearSearch}
+                </ActionButton>
+              </EmptyState>
+            ),
+          }}
+        />
+      </Shell>
+      <AccountMenu state={state} texts={texts} />
       <ShortcutsDialog
         title={texts.shortcuts}
         done={texts.keys.done}
@@ -251,6 +213,6 @@ export function Manager({ state, texts }: ManagerProps) {
         }}
         onEscape={() => void runAction("hide")}
       />
-    </div>
+    </>
   );
 }

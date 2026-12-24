@@ -50,7 +50,7 @@ const MIN_SIZE: (f64, f64) = (640.0, 420.0);
 const BUTTONS_POSITION: (f64, f64) = (16.0, 24.0);
 
 /// Color of the window before the page is drawn.
-const BACKGROUND: Color = Color(0xff, 0xf7, 0xed, 0xff);
+const BACKGROUND: Color = Color(0x0a, 0x0a, 0x0a, 0xff);
 
 /// Deletion that is applied if the window or the app closes before the user can undo it.
 static HELD_CHANGE: Mutex<Option<Change>> = Mutex::new(None);
@@ -125,7 +125,7 @@ fn open(app: &AppHandle, page: &str) {
             .hidden_title(true)
             .traffic_light_position(LogicalPosition::new(BUTTONS_POSITION.0, BUTTONS_POSITION.1))
             .background_color(BACKGROUND)
-            .theme(Some(Theme::Light))
+            .theme(Some(Theme::Dark))
             .disable_drag_drop_handler()
             .center()
             .build()

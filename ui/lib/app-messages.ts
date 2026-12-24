@@ -13,8 +13,6 @@ interface AppTexts {
   deleteLocalDataHint: string;
   deleteDataTitle: string;
   localBadge: string;
-  syncedBadge: string;
-  waitingBadge: string;
   emptyHint: string;
   keys: {
     account: string;
@@ -65,8 +63,6 @@ const appTexts: Record<Locale, AppTexts> = {
       "The bookmarks and folders on this Mac will be deleted for good.",
     deleteDataTitle: "Delete the data on this Mac?",
     localBadge: "Only on this Mac",
-    syncedBadge: "In sync with your account",
-    waitingBadge: "Waiting for a connection",
     emptyHint:
       "Open a page in a browser and press the shortcut. The page will appear here.",
     keys: {
@@ -113,8 +109,6 @@ const appTexts: Record<Locale, AppTexts> = {
     deleteLocalDataHint: "Закладкі і папкі на гэтым Mac выдаляцца назаўсёды.",
     deleteDataTitle: "Выдаліць даныя з гэтага Mac?",
     localBadge: "Толькі на гэтым Mac",
-    syncedBadge: "У акаўнце і на Mac",
-    waitingBadge: "Чакае сувязі з акаўнтам",
     emptyHint:
       "Адкрыйце старонку ў браўзеры і націсніце спалучэнне. Яна з’явіцца тут.",
     keys: {
@@ -160,8 +154,6 @@ const appTexts: Record<Locale, AppTexts> = {
     deleteLocalDataHint: "Закладки и папки на этом Mac удалятся насовсем.",
     deleteDataTitle: "Удалить данные с этого Mac?",
     localBadge: "Только на этом Mac",
-    syncedBadge: "В аккаунте и на Mac",
-    waitingBadge: "Ждёт связи с аккаунтом",
     emptyHint:
       "Откройте страницу в браузере и нажмите сочетание. Она появится здесь.",
     keys: {
