@@ -1,3 +1,4 @@
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://v2.tauri.app/plugin/autostart/
 //! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
@@ -6,14 +7,10 @@
 mod account;
 mod browser;
 mod browsers;
-mod callback;
 mod clipboard;
 mod config;
 mod error;
-mod http;
-mod installer;
 mod keyboard;
-mod keychain;
 mod library;
 mod menu;
 mod messages;
@@ -29,11 +26,13 @@ use std::{
     thread,
 };
 
+use plotno_desktop::{installer, shortcuts};
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
 
 use crate::{
+    account::ACCOUNT,
     error::SaveError,
     library::{ChangeError, Saved},
     messages::TEXTS,
@@ -144,7 +143,7 @@ fn toggle_account(app: &AppHandle) {
         if account::is_signed_in() {
             account::sign_out().map(|_| Some(TEXTS.signed_out))
         } else {
-            account::sign_in(open_url)?;
+            ACCOUNT.sign_in(TEXTS.language, open_url)?;
             sync::request();
             Ok(Some(TEXTS.signed_in))
         }
@@ -153,7 +152,6 @@ fn toggle_account(app: &AppHandle) {
 
 fn main() {
     plotno_updater::attach(tauri::Builder::default(), UPDATES)
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![LOGIN_ARGUMENT]),
@@ -185,7 +183,7 @@ fn main() {
                 .map_err(|error| format!("{error:?}"))?;
             profile::open(app.path().app_data_dir()?.join(PROFILE_FILE))
                 .map_err(|error| format!("{error:?}"))?;
-            shortcut::start(app);
+            shortcuts::start(app, &shortcut::OPTIONS)?;
             menu::create(app)?;
             tray::create(app)?;
             sync::start(app);

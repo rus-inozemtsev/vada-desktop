@@ -1,5 +1,6 @@
 //! Name and email of the signed-in user and the time of the latest synchronization.
 //!
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://openid.net/specs/openid-connect-core-1_0.html#UserInfo
 //! @see https://better-auth.com/docs/plugins/oauth-provider
 
@@ -12,11 +13,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    config::AUTH_URL,
-    error::SaveError,
-    http::{CLIENT, convert_error},
-};
+use crate::{account::ACCOUNT, error::SaveError};
 
 /// File with the profile.
 static PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -69,25 +66,12 @@ pub fn clear() -> Result<(), SaveError> {
     }
 }
 
-/// Requests the name and the email of the user.
-fn request_user(token: &str) -> Result<User, SaveError> {
-    let mut answer = CLIENT
-        .get(format!("{AUTH_URL}/oauth2/userinfo"))
-        .header("authorization", format!("Bearer {token}"))
-        .call()
-        .map_err(convert_error)?;
-    match answer.status().as_u16() {
-        200 => answer.body_mut().read_json().map_err(convert_error),
-        status => Err(SaveError::Failed(format!("userinfo status {status}"))),
-    }
-}
-
 /// Prepares the profile of the user who is signed in.
 ///
 /// - starts an empty profile if the saved one belongs to another user
 /// - requests the name and the email if they are not saved
 /// - leaves them empty if the request fails, so that the next synchronization repeats it
-pub fn update(user_id: &str, token: &str) -> Result<(), SaveError> {
+pub fn update(user_id: &str) -> Result<(), SaveError> {
     let mut profile = load();
     if profile.user_id == user_id && profile.user.email.is_some() {
         return Ok(());
@@ -98,7 +82,7 @@ pub fn update(user_id: &str, token: &str) -> Result<(), SaveError> {
             ..Profile::default()
         };
     }
-    match request_user(token) {
+    match ACCOUNT.request_profile() {
         Ok(user) => profile.user = user,
         Err(error) => eprintln!("Failed to load the name of the user: {error:?}"),
     }

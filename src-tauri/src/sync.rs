@@ -1,3 +1,4 @@
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://github.com/rus-inozemtsev/vada#synchronization
 //! @see https://docs.rs/ureq/latest/ureq/struct.RequestBuilder.html
 //! @see https://doc.rust-lang.org/std/sync/mpsc/struct.Receiver.html#method.recv_timeout
@@ -11,14 +12,14 @@ use std::{
     time::Duration,
 };
 
+use plotno_desktop::http::CLIENT;
 use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::{
-    account,
+    account::{self, ACCOUNT},
     config::VADA_URL,
     error::SaveError,
-    http::{CLIENT, convert_error},
     library::{self, Changes, Contents},
     profile, tray, window,
 };
@@ -109,8 +110,7 @@ fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Contents>), SaveE
     let mut answer = CLIENT
         .post(format!("{VADA_URL}/api/sync"))
         .header("authorization", format!("Bearer {token}"))
-        .send_json(changes)
-        .map_err(convert_error)?;
+        .send_json(changes)?;
     let status = answer.status().as_u16();
     let contents = (status == 200)
         .then(|| {
@@ -120,8 +120,7 @@ fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Contents>), SaveE
                 .limit(MAX_ANSWER_SIZE)
                 .read_json()
         })
-        .transpose()
-        .map_err(convert_error)?;
+        .transpose()?;
     Ok((status, contents))
 }
 
@@ -135,8 +134,8 @@ fn exchange() -> Result<(), SaveError> {
     let mut is_token_new = false;
     loop {
         let token = account::access_token()?;
-        let user_id = account::user_id(&token)?;
-        profile::update(&user_id, &token)?;
+        let user_id = account::user_id()?;
+        profile::update(&user_id)?;
         let (changes, revision) = library::lock().changes_for(&user_id)?;
         match send(&token, &changes)? {
             (200, Some(contents)) => {
@@ -145,7 +144,7 @@ fn exchange() -> Result<(), SaveError> {
                 }
             }
             (401, _) if !is_token_new => {
-                account::expire_access_token();
+                ACCOUNT.expire_access_token(&token);
                 is_token_new = true;
             }
             (401, _) => return Err(SaveError::SignedOut),
@@ -169,16 +168,17 @@ mod tests {
             .add_bookmark("https://example.com/offline", "Offline", Some(folder))
             .unwrap();
         assert!(matches!(exchange(), Err(SaveError::SignedOut)));
-        account::sign_in(|page| {
-            let page = page.to_string();
-            std::thread::spawn(move || ureq::get(&page).call().unwrap());
-            Ok(())
-        })
-        .unwrap();
+        ACCOUNT
+            .sign_in("en", |page| {
+                let page = page.to_string();
+                std::thread::spawn(move || ureq::get(&page).call().unwrap());
+                Ok::<_, SaveError>(())
+            })
+            .unwrap();
         exchange().unwrap();
         let profile = profile::load();
         assert!(profile.user.email.is_some() && profile.synced_at.is_some());
-        account::expire_access_token();
+        ACCOUNT.expire_access_token(&ACCOUNT.access_token().unwrap());
         exchange().unwrap();
         let library = library::lock();
         assert!(!library.has_changes());

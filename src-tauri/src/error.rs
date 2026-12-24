@@ -1,6 +1,9 @@
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://doc.rust-lang.org/std/fmt/trait.Display.html
 
 use std::fmt;
+
+use plotno_desktop::error::Error;
 
 use crate::messages::TEXTS;
 
@@ -29,6 +32,23 @@ impl SaveError {
     /// Wraps an unexpected error.
     pub fn other(error: impl fmt::Display) -> Self {
         Self::Failed(error.to_string())
+    }
+}
+
+impl From<Error> for SaveError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::SignedOut => Self::SignedOut,
+            Error::SignInCancelled => Self::SignInCancelled,
+            Error::Offline => Self::Offline,
+            Error::Failed(details) => Self::Failed(details),
+        }
+    }
+}
+
+impl From<ureq::Error> for SaveError {
+    fn from(error: ureq::Error) -> Self {
+        Error::from(error).into()
     }
 }
 

@@ -14,6 +14,3 @@ pub const AUTH_URL: &str = match option_env!("VADA_AUTH_URL") {
     Some(url) => url,
     None => "https://auth.plotno.by/api/auth",
 };
-
-/// Identifier of the app in the auth service.
-pub const CLIENT_ID: &str = "vada-desktop";

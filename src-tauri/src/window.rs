@@ -1,7 +1,9 @@
+//! @see https://github.com/rus-inozemtsev/plotno-desktop
 //! @see https://v2.tauri.app/develop/calling-rust/
 //! @see https://docs.rs/tauri/latest/tauri/webview/struct.WebviewWindowBuilder.html
 //! @see https://v2.tauri.app/plugin/autostart/
 
+use plotno_desktop::shortcuts;
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, PoisonError};
 
@@ -203,7 +205,7 @@ pub fn get_state(app: AppHandle) -> State {
     };
     State {
         language: TEXTS.language,
-        shortcut: shortcut::current_label(&app),
+        shortcut: shortcuts::label(&app, shortcut::ID).unwrap_or_default(),
         is_signed_in,
         sync: sync::status(),
         server: VADA_URL

@@ -21,7 +21,7 @@ Open the app again, or choose Open bookmarks in its menu, to see the window with
 
 macOS asks for a permission the first time it is needed. You can change it later in System Settings, Privacy & Security.
 
-The app signs in through the system browser with OAuth and PKCE. The refresh token is in the keychain.
+The app signs in through the system browser with OAuth and PKCE. The refresh token is in the keychain. The sign-in, the global shortcut and the installation come from [plotno-desktop](https://github.com/rus-inozemtsev/plotno-desktop), which all apps share.
 
 ## Data
 
