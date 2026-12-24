@@ -47,7 +47,7 @@ const appWaves = [0, 3, 6]
     drawWave(APP_WAVE, { left: 188, top: 188 + row * 75, step: 75, size: 48 }),
   )
   .join("");
-const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect x="100" y="100" width="824" height="824" rx="185" fill="#fff7ed"/><path d="${appWaves}" stroke="#b3261e" stroke-width="22" stroke-linecap="round" fill="none"/></svg>`;
+const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect x="100" y="100" width="824" height="824" rx="185" fill="#74d4ff"/><path d="${appWaves}" stroke="#052f4a" stroke-width="22" stroke-linecap="round" fill="none"/></svg>`;
 
 const trayWave = drawWave(TRAY_WAVE, { left: 3, top: 14, step: 6, size: 4 });
 const trayIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="${trayWave}" stroke="#000" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
