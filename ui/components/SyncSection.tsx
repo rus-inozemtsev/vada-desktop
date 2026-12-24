@@ -2,7 +2,9 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat
  * @see https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat
  */
-import type { Language, Texts } from "@/lib/messages";
+import type { Texts } from "@/lib/app-messages";
+import { dateLocales } from "@/lib/dates";
+import type { Locale } from "@/lib/locales";
 import { runAction, type State } from "@/lib/native";
 
 /** Properties of the section about the synchronization. */
@@ -12,16 +14,14 @@ interface SyncSectionProps {
 }
 
 /** Writes the date and the time, with a word instead of the date if it is today. */
-function formatTime(value: number, language: Language): string {
+function formatTime(value: number, language: Locale): string {
+  const locales = dateLocales(language);
   const date = new Date(value);
-  const time = date.toLocaleTimeString(language, { timeStyle: "short" });
+  const time = date.toLocaleTimeString(locales, { timeStyle: "short" });
   const isToday = date.toDateString() === new Date().toDateString();
   const day = isToday
-    ? new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
-        0,
-        "day",
-      )
-    : date.toLocaleDateString(language, { dateStyle: "medium" });
+    ? new Intl.RelativeTimeFormat(locales, { numeric: "auto" }).format(0, "day")
+    : date.toLocaleDateString(locales, { dateStyle: "medium" });
   return `${day}, ${time}`;
 }
 

@@ -31,6 +31,15 @@ After a sign-in the app exchanges changes with the service: at launch, after eac
 
 ## Development
 
+The interface is shared with the website, so keep the repository [vada](https://github.com/rus-inozemtsev/vada) in the neighboring folder. `scripts/build-ui.ts` takes the components and the rules from `vada/web`. A file in `ui` takes the place of the file with the same path there:
+
+| File                | Difference from the website                           |
+| ------------------- | ----------------------------------------------------- |
+| `lib/library.ts`    | The bookmarks come from the app, not from IndexedDB   |
+| `lib/operations.ts` | The app applies the changes                           |
+| `lib/removal.ts`    | A deletion waits until the user can no longer undo it |
+| `lib/location.ts`   | The open section is in the memory, not in the address |
+
 ```bash
 bun install
 bun tauri dev

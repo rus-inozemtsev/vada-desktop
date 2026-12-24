@@ -3,40 +3,16 @@
  * @see https://v2.tauri.app/develop/calling-frontend/
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Language } from "@/lib/messages";
-
-/** Folder of bookmarks. */
-export interface Folder {
-  id: string;
-  parentId: string | null;
-  name: string;
-}
-
-/** Saved address of a page. */
-export interface Bookmark {
-  id: string;
-  folderId: string | null;
-  url: string;
-  title: string;
-  /** Number of milliseconds between the Unix epoch and the time when the bookmark was added. */
-  createdAt: number;
-}
-
-/** Open part of the bookmarks: all of them, those without a folder, or a folder by its identifier. */
-export type Section = "all" | "none" | (string & {});
-
-/** All folders and bookmarks. */
-export interface Contents {
-  folders: Folder[];
-  bookmarks: Bookmark[];
-}
+import { type ChangeCode, ChangeError } from "@/lib/changes";
+import type { Locale } from "@/lib/locales";
+import type { Bookmark, Contents, Folder } from "@/lib/types";
 
 /** State of the exchange with the service. */
 export type SyncStatus = "failed" | "offline" | "synced" | "syncing";
 
 /** State of the app. */
 export interface State {
-  language: Language;
+  language: Locale;
   shortcut: string;
   isSignedIn: boolean;
   sync: SyncStatus;
@@ -62,6 +38,18 @@ export type Change =
 /** Action of the settings. */
 type Action = "account" | "docs" | "hide" | "sync" | "update" | "website";
 
+/** Runs a command of the app that answers with the code of its error. */
+async function invokeChange<T>(
+  command: string,
+  values: Record<string, unknown>,
+): Promise<T> {
+  try {
+    return await invoke<T>(command, values);
+  } catch (code) {
+    throw new ChangeError(String(code) as ChangeCode);
+  }
+}
+
 /** Returns the state of the app. */
 export function getState(): Promise<State> {
   return invoke("get_state");
@@ -72,9 +60,9 @@ export function getContents(): Promise<Contents> {
   return invoke("get_contents");
 }
 
-/** Applies a change and returns the identifier of a new folder. Throws the code of an error. */
+/** Applies a change and returns the identifier of a new folder. Throws `ChangeError`. */
 export function changeContents(change: Change): Promise<string | null> {
-  return invoke("change_contents", { change });
+  return invokeChange("change_contents", { change });
 }
 
 /** Keeps a deletion that the app applies if it quits first. Without a change the app forgets it. */
@@ -102,7 +90,7 @@ export function getBrowsers(): Promise<Browser[]> {
 
 /** Opens a bookmark in one of the installed browsers. */
 export function openInBrowser(id: string, browser: string): Promise<void> {
-  return invoke("open_in_browser", { id, browser });
+  return invokeChange("open_in_browser", { id, browser });
 }
 
 /** Opens a bookmark in the default browser. */

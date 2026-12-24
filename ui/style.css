@@ -4,6 +4,10 @@
  */
 @import "tailwindcss" source(".");
 @import "./plotno.css";
+@import "../../vada/web/app/manager.css";
+
+@source "../../vada/web/components";
+@source "../../vada/web/lib";
 
 @font-face {
   font-family: "Commissioner";
@@ -17,11 +21,6 @@
 }
 
 @layer base {
-  h1,
-  h2 {
-    @apply font-semibold tracking-tight;
-  }
-
   body {
     @apply cursor-default bg-background text-sm text-foreground select-none;
   }

@@ -2,11 +2,11 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  */
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SyncSection } from "@/components/SyncSection";
 import { isCommand } from "@/lib/keys";
-import type { Texts } from "@/lib/messages";
+import type { Texts } from "@/lib/app-messages";
 import {
   deleteData,
   runAction,
@@ -24,7 +24,6 @@ interface SettingsDialogProps {
   texts: Texts;
   /** Loads the state again. */
   onChange: () => Promise<void>;
-  onClose: () => void;
 }
 
 /** Settings: the synchronization, the shortcut, the launch at login and the version. */
@@ -32,18 +31,18 @@ export function SettingsDialog({
   state,
   texts,
   onChange,
-  onClose,
 }: SettingsDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
+  /** Forgets the unfinished input. */
+  const reset = () => {
+    setError("");
+    setIsRecording(false);
+    setIsDeleting(false);
+  };
 
   /** Runs a change, shows its error and loads the state again. */
   const change = async (run: () => Promise<void>) => {
@@ -92,8 +91,9 @@ export function SettingsDialog({
 
   return (
     <dialog
+      id="settings"
       ref={ref}
-      onClose={onClose}
+      onClose={reset}
       onCancel={(event) => {
         if (isRecording) {
           event.preventDefault();

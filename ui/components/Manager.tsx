@@ -1,388 +1,120 @@
 /**
- * @see https://react.dev/reference/react/useDeferredValue
+ * @see https://v2.tauri.app/learn/window-customization/#manual-implementation-of-data-tauri-drag-region
+ * @see https://developer.mozilla.org/en-US/docs/Web/API/Popover_API/Using
  */
-import { useDeferredValue, useState } from "react";
-import {
-  BookmarkDialog,
-  type BookmarkValues,
-} from "@/components/BookmarkDialog";
 import { AccountBadge } from "@/components/AccountBadge";
-import { BookmarkRow } from "@/components/BookmarkRow";
+import { ActionButton } from "@/components/ActionButton";
+import { AddButton } from "@/components/AddButton";
+import { BookmarkList } from "@/components/BookmarkList";
+import { BottomBar } from "@/components/BottomBar";
+import { BrowserButton } from "@/components/BrowserButton";
 import { EmptyState } from "@/components/EmptyState";
-import { FolderDialog, type FolderValues } from "@/components/FolderDialog";
-import { FolderTree } from "@/components/FolderTree";
+import { Forms } from "@/components/Forms";
 import { Icon } from "@/components/Icon";
-import { IconButton } from "@/components/IconButton";
-import { SectionButton } from "@/components/SectionButton";
+import { Keyboard } from "@/components/Keyboard";
+import { Keys } from "@/components/Keys";
+import { SearchField } from "@/components/SearchField";
+import { SectionHeading } from "@/components/SectionHeading";
+import { Sections } from "@/components/Sections";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { UndoNotice } from "@/components/UndoNotice";
 import { Waves } from "@/components/Waves";
-import type { DroppedItem } from "@/lib/drag";
+import { runAction as runCommonAction, runChange } from "@/lib/actions";
+import type { Texts } from "@/lib/app-messages";
+import { SECTIONS_PANEL } from "@/lib/element-ids";
+import { focusedBookmark } from "@/lib/focus";
 import {
-  focusAfterRemoval,
-  focusBookmark,
-  focusedBookmark,
-  focusedSection,
-  focusSection,
-  focusSections,
-} from "@/lib/focus";
-import { errorText, type Texts } from "@/lib/messages";
-import {
-  type Bookmark,
   type Browser,
-  type Change,
-  changeContents,
-  type Contents,
-  type Folder,
-  holdChange,
+  openBookmark,
   openInBrowser,
   runAction,
-  type Section,
   type State,
 } from "@/lib/native";
-import { selectBookmarks } from "@/lib/search";
+import { shortcutRows } from "@/lib/shortcut-rows";
 import { useBrowsers } from "@/lib/use-browsers";
-import { useRemoval } from "@/lib/use-removal";
-import { useShortcuts } from "@/lib/use-shortcuts";
+import type { Commands } from "@/lib/use-shortcuts";
 
-/** Number of bookmarks that are added to the list at once. */
-const PAGE_SIZE = 200;
-
-/** Open form. */
-type Form =
-  | { kind: "bookmark"; bookmark?: Bookmark }
-  | { kind: "folder"; folder?: Folder }
-  | { kind: "shortcuts" };
+/** Contents of the window before the app reads the bookmarks. */
+const FIRST_SCREEN = { initial: null, initialSection: "all" } as const;
 
 /** Properties of the bookmark manager. */
 interface ManagerProps {
-  contents: Contents;
   state: State;
   texts: Texts;
-  /** Loads the bookmarks again. */
-  onChange: () => Promise<void>;
-  onOpenSettings: () => void;
+}
+
+/** Returns the keys that open the bookmark with the focus in one of the browsers. */
+function browserCommands(browsers: Browser[]): Commands {
+  return Object.fromEntries(
+    browsers.slice(0, 9).map((browser, index) => [
+      `Digit${index + 1}`,
+      () => {
+        const id = focusedBookmark();
+        if (id) {
+          void runChange(() => openInBrowser(id, browser.id));
+        }
+      },
+    ]),
+  );
+}
+
+/** Closes the panel with the sections, or hides the window. */
+function leave(): void {
+  const panel = document.getElementById(SECTIONS_PANEL);
+  if (panel?.matches(":popover-open")) {
+    panel.hidePopover();
+  } else {
+    void runAction("hide");
+  }
 }
 
 /** Bookmarks with the folder tree and the search. */
-export function Manager({
-  contents,
-  state,
-  texts,
-  onChange,
-  onOpenSettings,
-}: ManagerProps) {
-  const [selected, setSelected] = useState<Section>("all");
-  const [search, setSearch] = useState("");
-  const [form, setForm] = useState<Form | null>(null);
-  const [notice, setNotice] = useState("");
-  const [limit, setLimit] = useState(PAGE_SIZE);
-
-  const [isTreeOpen, setIsTreeOpen] = useState(false);
-  const removal = useRemoval();
+export function Manager({ state, texts }: ManagerProps) {
   const browsers = useBrowsers();
-
-  /** Returns a folder, or its parent if the folder is being deleted. */
-  const visibleFolder = (id: string | null): string | null =>
-    id !== null && removal.hidden.includes(id)
-      ? (contents.folders.find((item) => item.id === id)?.parentId ?? null)
-      : id;
-
-  const query = useDeferredValue(search).trim();
-  const folders = contents.folders
-    .filter(({ id }) => !removal.hidden.includes(id))
-    .map((item) => ({ ...item, parentId: visibleFolder(item.parentId) }))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const allBookmarks = contents.bookmarks
-    .filter(({ id }) => !removal.hidden.includes(id))
-    .map((item) => ({ ...item, folderId: visibleFolder(item.folderId) }));
-  const folder = folders.find(({ id }) => id === selected);
-  const section =
-    folder || selected === "all" || selected === "none" ? selected : "all";
-  const bookmarks = selectBookmarks(allBookmarks, section, query);
-
-  const counts = new Map<string | null, number>();
-  for (const { folderId } of allBookmarks) {
-    counts.set(folderId, (counts.get(folderId) ?? 0) + 1);
-  }
-
-  const heading =
-    folder?.name ?? (section === "none" ? texts.noFolder : texts.all);
-
-  /** Opens a section and leaves the search. */
-  const select = (next: Section) => {
-    setSelected(next);
-    setSearch("");
-    setNotice("");
-    setLimit(PAGE_SIZE);
-    setIsTreeOpen(false);
-  };
-
-  const saveBookmark = async (
-    bookmark: Bookmark | undefined,
-    values: BookmarkValues,
-  ) => {
-    await removal.finish();
-    await changeContents(
-      bookmark
-        ? { kind: "editBookmark", id: bookmark.id, ...values }
-        : { kind: "addBookmark", ...values },
-    );
-    await onChange();
-  };
-
-  const saveFolder = async (
-    edited: Folder | undefined,
-    values: FolderValues,
-  ) => {
-    await removal.finish();
-    const id = await changeContents(
-      edited
-        ? { kind: "editFolder", id: edited.id, ...values }
-        : { kind: "addFolder", ...values },
-    );
-    await onChange();
-    if (id) {
-      select(id);
-    }
-  };
-
-  /** Deletes an item after the time during which the user can return it. */
-  const remove = (
-    change: Extract<Change, { kind: "deleteBookmark" | "deleteFolder" }>,
-    onUndo: () => void,
-  ) => {
-    removal.start({
-      id: change.id,
-      onUndo: () => {
-        void holdChange(null);
-        onUndo();
-      },
-      onCommit: async () => {
-        try {
-          await changeContents(change);
-        } catch (error) {
-          setNotice(errorText(texts, String(error)));
-        }
-        await onChange();
-      },
-    });
-    void holdChange(change);
-  };
-
-  const openIn = async ({ id }: Bookmark, browser: Browser) => {
-    setNotice("");
-    try {
-      await openInBrowser(id, browser.id);
-    } catch (error) {
-      setNotice(errorText(texts, String(error)));
-    }
-  };
-
-  const removeBookmark = ({ id }: Bookmark) => {
-    const moveFocus = focusAfterRemoval(id);
-    remove({ kind: "deleteBookmark", id }, () =>
-      setTimeout(() => focusBookmark(id)),
-    );
-    setTimeout(moveFocus);
-  };
-
-  const removeFolder = ({ id, parentId }: Folder) => {
-    const next = parentId ?? "all";
-    remove({ kind: "deleteFolder", id }, () => {
-      select(id);
-      setTimeout(() => focusSection(id));
-    });
-    select(next);
-    setTimeout(() => focusSection(next));
-  };
-
-  const drop = async ({ kind, id }: DroppedItem, folderId: string | null) => {
-    setNotice("");
-    await removal.finish();
-    const bookmark = contents.bookmarks.find((item) => item.id === id);
-    const moved = folders.find((item) => item.id === id);
-    try {
-      if (kind === "bookmark" && bookmark) {
-        const { url, title } = bookmark;
-        await changeContents({
-          kind: "editBookmark",
-          id,
-          url,
-          title,
-          folderId,
-        });
-      } else if (moved && id !== folderId) {
-        const { name } = moved;
-        await changeContents({
-          kind: "editFolder",
-          id,
-          name,
-          parentId: folderId,
-        });
-      }
-    } catch (error) {
-      setNotice(errorText(texts, String(error)));
-    }
-    await onChange();
-  };
-
-  /** Runs an action with the bookmark or the folder that has the focus. */
-  const withFocused = (
-    onBookmark: (bookmark: Bookmark) => void,
-    onFolder: (folder: Folder) => void,
-  ) => {
-    const bookmark = bookmarks.find(({ id }) => id === focusedBookmark());
-    const focusedFolder = folders.find(({ id }) => id === focusedSection());
-    if (bookmark) {
-      onBookmark(bookmark);
-    } else if (focusedFolder) {
-      onFolder(focusedFolder);
-    }
-  };
-
-  useShortcuts({
-    onAddBookmark: () => setForm({ kind: "bookmark" }),
-    onAddFolder: () => setForm({ kind: "folder" }),
-    onEdit: () =>
-      withFocused(
-        (bookmark) => setForm({ kind: "bookmark", bookmark }),
-        (edited) => setForm({ kind: "folder", folder: edited }),
-      ),
-    onRemove: () => withFocused(removeBookmark, removeFolder),
-    onUndo: removal.undo,
-    onOpenInBrowser: (index) => {
-      const id = focusedBookmark();
-      const bookmark = allBookmarks.find((item) => item.id === id);
-      const browser = browsers[index];
-      if (bookmark && browser) {
-        void openIn(bookmark, browser);
-      }
-    },
-    onShowSections: () => {
-      setIsTreeOpen(true);
-      setTimeout(focusSections);
-    },
-    onToggleAccount: () => void runAction("account"),
-    onOpenWebsite: () => void runAction("website"),
-    onEscape: () => {
-      if (search) {
-        setSearch("");
-      } else {
-        void runAction("hide");
-      }
-    },
-    onShowHelp: () => setForm({ kind: "shortcuts" }),
-  });
-
-  const isEmpty = bookmarks.length === 0;
-  const isLibraryEmpty = allBookmarks.length === 0;
-
-  const accountStatus =
-    state.sync === "offline" || state.sync === "failed"
-      ? texts.waitingBadge
-      : texts.syncedBadge;
+  const isWaiting = state.sync === "offline" || state.sync === "failed";
 
   const addButton = (
-    <button
-      tabIndex={0}
-      type="button"
-      onClick={() => setForm({ kind: "bookmark" })}
-      className="ui-button ui-button-primary"
-    >
+    <ActionButton action="addBookmark" className="ui-button ui-button-primary">
       <Icon name="add" />
       {texts.add}
-      <kbd aria-hidden="true" className="ui-key">
-        ⌘N
-      </kbd>
-    </button>
+      <Keys>⌘N</Keys>
+    </ActionButton>
   );
 
-  const tree = (
-    <>
-      <div className="flex flex-col gap-px">
-        <SectionButton
-          section="all"
-          icon="all"
-          label={texts.all}
-          count={allBookmarks.length}
-          isCurrent={!query && section === "all"}
-          onSelect={() => select("all")}
-        />
-        <SectionButton
-          section="none"
-          icon="bookmark"
-          label={texts.noFolder}
-          count={counts.get(null)}
-          isCurrent={!query && section === "none"}
-          onSelect={() => select("none")}
-          onDropItem={(item) => void drop(item, null)}
-        />
-      </div>
-      <div className="mt-4 mb-1 flex items-center justify-between pl-3">
-        <h2 className="text-xs font-semibold text-muted">{texts.folders}</h2>
-        <IconButton
-          icon="add"
-          label={folder ? texts.subfolder : texts.newFolder}
-          onClick={() => setForm({ kind: "folder" })}
-        />
-      </div>
-      <FolderTree
-        folders={folders}
-        counts={counts}
-        section={query ? "" : section}
-        onSelect={select}
-        onDropItem={(item, folderId) => void drop(item, folderId)}
-      />
-      {folders.length === 0 && (
-        <button
-          tabIndex={0}
-          type="button"
-          onClick={() => setForm({ kind: "folder" })}
-          className="ui-button ui-button-quiet self-start"
-        >
-          {texts.newFolder}
-        </button>
-      )}
-    </>
-  );
+  const sections = <Sections {...FIRST_SCREEN} texts={texts} />;
 
   const tools = (
-    <>
-      <button
-        tabIndex={0}
-        type="button"
+    <div className="flex flex-col border-t border-line px-1 py-2">
+      <ActionButton
+        action="openShortcuts"
         aria-keyshortcuts="?"
-        onClick={() => setForm({ kind: "shortcuts" })}
         className="ui-button ui-button-quiet justify-start"
       >
         <Icon name="keyboard" />
         <span className="truncate">{texts.shortcuts}</span>
-        <kbd className="ui-key ml-auto">?</kbd>
-      </button>
-      <button
-        tabIndex={0}
-        type="button"
+        <Keys className="ui-key ml-auto">?</Keys>
+      </ActionButton>
+      <ActionButton
+        action="openSettings"
         aria-keyshortcuts="Meta+,"
-        onClick={onOpenSettings}
         className="ui-button ui-button-quiet justify-start"
       >
         <Icon name="settings" />
         {texts.settings}
-        <kbd className="ui-key ml-auto">⌘,</kbd>
-      </button>
+        <Keys className="ui-key ml-auto">⌘,</Keys>
+      </ActionButton>
       {state.isSignedIn ? (
         <AccountBadge
           name={state.name}
           email={state.email}
-          status={accountStatus}
+          status={isWaiting ? texts.waitingBadge : texts.syncedBadge}
         />
       ) : (
         <p className="truncate px-3 pt-1.5 pb-1 text-xs text-muted">
           {texts.localBadge}
         </p>
       )}
-    </>
+    </div>
   );
 
   return (
@@ -390,209 +122,141 @@ export function Manager({
       <header data-tauri-drag-region className="window-header gap-2">
         <span
           data-tauri-drag-region
-          className="window-name shrink-0 pr-2 lg:w-[calc(var(--sidebar-width)-var(--window-name-inset)+0.5rem)]"
+          className="window-name shrink-0 pr-2 md:w-[calc(var(--sidebar-width)-var(--window-name-inset)+0.5rem)]"
         >
           Vada
         </span>
-        <div className="relative min-w-0 flex-1 lg:max-w-xl">
+        <div className="relative min-w-0 flex-1 md:max-w-xl [&_.ui-field]:h-8">
           <Icon
             name="search"
             className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
           />
-          <input
-            type="search"
-            data-search
-            aria-keyshortcuts="/"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setLimit(PAGE_SIZE);
-            }}
-            placeholder={texts.search}
-            aria-label={texts.search}
-            maxLength={200}
-            className="ui-field peer h-8 pl-9"
-          />
-          <kbd
-            aria-hidden="true"
-            className="ui-key pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden"
-          >
+          <SearchField label={texts.search} />
+          <Keys className="ui-key pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden">
             /
-          </kbd>
+          </Keys>
         </div>
-        <button
-          tabIndex={0}
-          type="button"
-          onClick={() => setForm({ kind: "bookmark" })}
-          className={`ui-button h-8 ${isEmpty && !query ? "ui-button-secondary" : "ui-button-primary"}`}
-        >
+        <AddButton {...FIRST_SCREEN} className="h-8 max-md:hidden">
           <Icon name="add" />
           {texts.add}
-        </button>
+        </AddButton>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-sidebar shrink-0 flex-col border-r border-line lg:flex">
+        <aside className="hidden w-sidebar shrink-0 flex-col border-r border-line md:flex">
           <nav
             aria-label={texts.folders}
             className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 py-1"
           >
-            {tree}
+            {sections}
           </nav>
-          <div className="flex flex-col border-t border-line px-1 py-2">
-            {tools}
-          </div>
+          {tools}
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-4">
-          <div className="px-3 lg:hidden">
-            <button
-              tabIndex={0}
-              type="button"
-              aria-expanded={isTreeOpen}
-              onClick={() => setIsTreeOpen(!isTreeOpen)}
-              className="flex h-control w-full items-center gap-2 rounded-control border border-line px-3 outline-none focus-visible:ring-3 focus-visible:ring-foreground/30"
-            >
-              <Icon name="folder" />
-              <span className="truncate font-semibold">{heading}</span>
-              <Icon
-                name="chevron"
-                className={`ml-auto text-muted ${isTreeOpen ? "-rotate-90" : "rotate-90"}`}
-              />
-            </button>
-            {isTreeOpen && (
-              <nav
-                aria-label={texts.folders}
-                className="mt-2 flex flex-col rounded-control border border-line bg-hover/40 p-2"
-              >
-                {tree}
-                <div className="mt-3 flex flex-col border-t border-line pt-2">
-                  {tools}
-                </div>
-              </nav>
-            )}
-          </div>
-          {!query && (folder || !isLibraryEmpty) && (
-            <div
-              className={`h-10 shrink-0 items-center px-3 ${folder ? "flex" : "hidden lg:flex"}`}
-            >
-              <h1 className="min-w-0 truncate max-lg:sr-only text-lg font-semibold">
-                {heading}
-              </h1>
-              {folder && (
-                <div className="ml-auto flex">
-                  <IconButton
-                    icon="edit"
-                    label={texts.edit}
-                    onClick={() => setForm({ kind: "folder", folder })}
-                  />
-                  <IconButton
-                    icon="remove"
-                    label={texts.remove}
-                    onClick={() => removeFolder(folder)}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {notice && (
-            <p role="alert" className="ui-error mx-3 my-2">
-              {notice}
-            </p>
-          )}
-
-          {!isEmpty && (
-            <ul className="flex flex-col gap-px">
-              {bookmarks.slice(0, limit).map((bookmark) => (
-                <BookmarkRow
-                  key={bookmark.id}
-                  bookmark={bookmark}
-                  folderName={
-                    query || section === "all"
-                      ? folders.find(({ id }) => id === bookmark.folderId)?.name
-                      : undefined
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-[calc(var(--bottom-bar,0px)+1rem)]">
+          <SectionHeading {...FIRST_SCREEN} texts={texts} />
+          <BookmarkList
+            {...FIRST_SCREEN}
+            locale={state.language}
+            texts={texts}
+            onOpen={({ id }) => void openBookmark(id)}
+            renderActions={({ id }) =>
+              browsers.map((browser, index) => (
+                <BrowserButton
+                  key={browser.id}
+                  browser={browser}
+                  label={`${texts.openIn} ${browser.name}`}
+                  shortcut={index < 9 ? `⌘${index + 1}` : undefined}
+                  onClick={() =>
+                    void runChange(() => openInBrowser(id, browser.id))
                   }
-                  language={state.language}
-                  texts={texts}
-                  browsers={browsers}
-                  onOpenIn={(browser) => void openIn(bookmark, browser)}
-                  onEdit={() => setForm({ kind: "bookmark", bookmark })}
-                  onRemove={() => removeBookmark(bookmark)}
                 />
-              ))}
-            </ul>
-          )}
-          {isEmpty && query && (
-            <EmptyState
-              picture={<Icon name="search" className="size-5" />}
-              text={texts.notFound}
-            >
-              <button
-                tabIndex={0}
-                type="button"
-                onClick={() => setSearch("")}
-                className="ui-button ui-button-quiet"
-              >
-                {texts.clearSearch}
-              </button>
-            </EmptyState>
-          )}
-          {isLibraryEmpty && !query && !folder && (
-            <EmptyState
-              picture={<Waves className="size-20 text-brand-text" />}
-              text={texts.emptyHint}
-            >
-              <kbd className="ui-key">{state.shortcut}</kbd>
-              {addButton}
-            </EmptyState>
-          )}
-          {isEmpty && !query && (folder || !isLibraryEmpty) && (
-            <EmptyState
-              picture={<Icon name="folder" className="size-5" />}
-              text={texts.emptyFolder}
-            >
-              {addButton}
-            </EmptyState>
-          )}
-
-          {bookmarks.length > limit && (
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => setLimit(limit + PAGE_SIZE)}
-              className="ui-button ui-button-quiet mx-auto mt-3"
-            >
-              {texts.more}
-            </button>
-          )}
+              ))
+            }
+            empty={{
+              library: (
+                <EmptyState
+                  picture={<Waves className="size-20 text-brand-text" />}
+                  text={texts.emptyHint}
+                >
+                  <kbd className="ui-key">{state.shortcut}</kbd>
+                  {addButton}
+                </EmptyState>
+              ),
+              folder: (
+                <EmptyState
+                  picture={<Icon name="folder" className="size-5" />}
+                  text={texts.emptyFolder}
+                >
+                  {addButton}
+                </EmptyState>
+              ),
+              search: (
+                <EmptyState
+                  picture={<Icon name="search" className="size-5" />}
+                  text={texts.notFound}
+                >
+                  <ActionButton
+                    action="clearSearch"
+                    className="ui-button ui-button-quiet"
+                  >
+                    {texts.clearSearch}
+                  </ActionButton>
+                </EmptyState>
+              ),
+            }}
+          />
         </main>
       </div>
 
-      {removal.canUndo && <UndoNotice texts={texts} onUndo={removal.undo} />}
-      {form?.kind === "bookmark" && (
-        <BookmarkDialog
-          texts={texts}
-          folders={folders}
-          bookmark={form.bookmark}
-          folderId={folder?.id ?? null}
-          onSave={(values) => saveBookmark(form.bookmark, values)}
-          onClose={() => setForm(null)}
-        />
-      )}
-      {form?.kind === "shortcuts" && (
-        <ShortcutsDialog texts={texts} onClose={() => setForm(null)} />
-      )}
-      {form?.kind === "folder" && (
-        <FolderDialog
-          texts={texts}
-          folders={folders}
-          folder={form.folder}
-          parentId={folder?.id ?? null}
-          onSave={(values) => saveFolder(form.folder, values)}
-          onClose={() => setForm(null)}
-        />
-      )}
+      <BottomBar
+        {...FIRST_SCREEN}
+        texts={{
+          bookmarks: texts.all,
+          folders: texts.folders,
+          add: texts.add,
+        }}
+      />
+      <nav
+        id={SECTIONS_PANEL}
+        popover="auto"
+        aria-label={texts.folders}
+        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-3/4 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-panel border-t border-line bg-window p-3 text-sm text-foreground shadow-xl backdrop:bg-shade"
+      >
+        {sections}
+        <div className="mt-3">{tools}</div>
+      </nav>
+
+      <ShortcutsDialog
+        title={texts.shortcuts}
+        done={texts.keys.done}
+        rows={shortcutRows(texts, {
+          add: ["⌘N", "N"],
+          extra: [
+            [["⌘1…9"], texts.openInBrowser],
+            [["⌘,"], texts.settings],
+            [["⇧⌘L"], texts.keys.account],
+            [["⌘U"], texts.update],
+            [["⇧⌘O"], texts.website],
+          ],
+        })}
+      />
+      <Forms initial={null} texts={texts} />
+      <UndoNotice text={texts.deleted}>
+        {texts.undo}
+        <Keys>⌘Z</Keys>
+      </UndoNotice>
+      <Keyboard
+        commands={{
+          KeyN: () => runCommonAction("addBookmark"),
+          ...browserCommands(browsers),
+        }}
+        shiftCommands={{
+          KeyL: () => void runAction("account"),
+          KeyO: () => void runAction("website"),
+        }}
+        onEscape={leave}
+      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Dialog } from "@/components/Dialog";
-import type { Texts } from "@/lib/messages";
+import type { Texts } from "@/lib/app-messages";
 
 /** Properties of the question. */
 interface ConfirmDialogProps {

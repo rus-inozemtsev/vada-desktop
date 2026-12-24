@@ -8,44 +8,37 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Manager } from "@/components/Manager";
 import { SettingsDialog } from "@/components/SettingsDialog";
-import { messages } from "@/lib/messages";
-import { type Contents, getContents, getState, type State } from "@/lib/native";
+import { runAction } from "@/lib/actions";
+import { appMessages } from "@/lib/app-messages";
+import { loadLibrary } from "@/lib/library";
+import { getState, type State } from "@/lib/native";
 
 /** Hash of the page address that opens the settings. */
 const SETTINGS_HASH = "#settings";
 
-/** Properties of the window. */
-interface AppProps {
-  initialState: State;
-  initialContents: Contents;
+/** Opens the settings if no other window is open. */
+function openSettings(): void {
+  if (!document.querySelector("dialog[open]")) {
+    runAction("openSettings");
+  }
 }
 
 /** Window with the bookmarks and the settings. */
-export function App({ initialState, initialContents }: AppProps) {
+export function App({ initialState }: { initialState: State }) {
   const [state, setState] = useState(initialState);
-  const [contents, setContents] = useState(initialContents);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(
-    window.location.hash === SETTINGS_HASH,
-  );
-  const texts = messages[state.language];
+  const texts = appMessages(state.language);
 
   const refresh = async () => {
-    const [nextState, nextContents] = await Promise.all([
-      getState(),
-      getContents(),
-    ]);
-    setState(nextState);
-    setContents(nextContents);
+    const [next] = await Promise.all([getState(), loadLibrary()]);
+    setState(next);
   };
 
   const handleChange = useEffectEvent(() => void refresh());
-  const openSettings = useEffectEvent(() => {
-    if (!document.querySelector("dialog[open]")) {
-      setIsSettingsOpen(true);
-    }
-  });
 
   useEffect(() => {
+    if (window.location.hash === SETTINGS_HASH) {
+      openSettings();
+    }
     const listeners = [
       listen("state-changed", () => handleChange()),
       listen("settings-requested", () => openSettings()),
@@ -96,21 +89,8 @@ export function App({ initialState, initialContents }: AppProps) {
 
   return (
     <>
-      <Manager
-        contents={contents}
-        state={state}
-        texts={texts}
-        onChange={refresh}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-      />
-      {isSettingsOpen && (
-        <SettingsDialog
-          state={state}
-          texts={texts}
-          onChange={refresh}
-          onClose={() => setIsSettingsOpen(false)}
-        />
-      )}
+      <Manager state={state} texts={texts} />
+      <SettingsDialog state={state} texts={texts} onChange={refresh} />
     </>
   );
 }
