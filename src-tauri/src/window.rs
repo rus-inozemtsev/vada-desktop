@@ -19,7 +19,7 @@ use crate::{
     install_update,
     library::{self, ChangeError, Contents, Saved},
     messages::TEXTS,
-    open_page,
+    open_docs, open_page,
     profile::{self, Profile, User},
     shortcut, sync, toggle_account, tray, updates,
 };
@@ -366,6 +366,7 @@ pub fn run_action(app: AppHandle, action: &str) {
         "account" => toggle_account(&app),
         "hide" => hide(&app),
         "sync" => sync::request(),
+        "docs" => open_docs(&app),
         "website" => open_page(&app, VADA_URL.into()),
         "update" => install_update(&app),
         _ => eprintln!("Unknown action: {action}"),

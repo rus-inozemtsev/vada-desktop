@@ -6,7 +6,7 @@ use tauri::{
     menu::{MenuBuilder, SubmenuBuilder},
 };
 
-use crate::{install_update, messages::TEXTS, tray::create_item, window};
+use crate::{install_update, messages::TEXTS, open_docs, tray::create_item, window};
 
 /// Creates the menu of the app in the language of the user.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -38,8 +38,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .fullscreen_with_text(TEXTS.full_screen)
         .close_window_with_text(TEXTS.close_window)
         .build()?;
+    let help = SubmenuBuilder::new(app, TEXTS.help)
+        .item(&create_item(app, TEXTS.docs, open_docs)?)
+        .build()?;
     let menu = MenuBuilder::new(app)
-        .items(&[&main, &edit, &window])
+        .items(&[&main, &edit, &window, &help])
         .build()?;
     app.set_menu(menu)?;
     Ok(())

@@ -126,6 +126,11 @@ fn open_page(app: &AppHandle, url: String) {
     run(app, move || open_url(&url).map(|_| None));
 }
 
+/// Opens the documentation in the language of the user.
+fn open_docs(app: &AppHandle) {
+    open_page(app, TEXTS.docs_url.into());
+}
+
 /// Signs the user out, or in if the user is signed out.
 fn toggle_account(app: &AppHandle) {
     run(app, || {

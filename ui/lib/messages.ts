@@ -76,6 +76,7 @@ export interface Texts {
   subfolder: string;
   topLevel: string;
   update: string;
+  docs: string;
   website: string;
 }
 
@@ -161,6 +162,7 @@ export const messages: Record<Language, Texts> = {
     subfolder: "Folder inside",
     topLevel: "At the top level",
     update: "Update",
+    docs: "Docs",
     website: "Open the website",
   },
   be: {
@@ -242,6 +244,7 @@ export const messages: Record<Language, Texts> = {
     subfolder: "Папка ўнутры",
     topLevel: "На верхнім узроўні",
     update: "Абнавіць",
+    docs: "Дакументацыя",
     website: "Адкрыць сайт",
   },
   ru: {
@@ -323,6 +326,7 @@ export const messages: Record<Language, Texts> = {
     subfolder: "Папка внутри",
     topLevel: "На верхнем уровне",
     update: "Обновить",
+    docs: "Документация",
     website: "Открыть сайт",
   },
 };

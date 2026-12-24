@@ -147,6 +147,14 @@ export function SettingsDialog({
           <button
             type="button"
             tabIndex={0}
+            onClick={() => void runAction("docs")}
+            className={QUIET_BUTTON}
+          >
+            {texts.docs}
+          </button>
+          <button
+            type="button"
+            tabIndex={0}
             onClick={() => void runAction("update")}
             className={BORDERED_BUTTON}
           >

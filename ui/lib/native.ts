@@ -61,7 +61,7 @@ export type Change =
   | { kind: "deleteFolder"; id: string };
 
 /** Action of the settings. */
-type Action = "account" | "hide" | "sync" | "update" | "website";
+type Action = "account" | "docs" | "hide" | "sync" | "update" | "website";
 
 /** Returns the state of the app. */
 export function getState(): Promise<State> {
