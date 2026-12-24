@@ -10,10 +10,20 @@ export interface Texts {
   all: string;
   cancel: string;
   changeShortcut: string;
+  clearSearch: string;
   deleteBookmark: string;
+  deleteBookmarkHint: string;
   deleteFolder: string;
+  deleteFolderHint: string;
+  emptyFolder: string;
+  emptyFolderHint: string;
+  emptyTitle: string;
+  notFound: string;
+  notFoundHint: string;
+  localBadge: string;
+  syncedBadge: string;
+  waitingBadge: string;
   edit: string;
-  empty: string;
   emptyHint: string;
   exists: string;
   failed: string;
@@ -35,7 +45,6 @@ export interface Texts {
   name: string;
   newFolder: string;
   noFolder: string;
-  notFound: string;
   notWritten: string;
   parent: string;
   pressShortcut: string;
@@ -65,12 +74,22 @@ export const messages: Record<Language, Texts> = {
     all: "All bookmarks",
     cancel: "Cancel",
     changeShortcut: "Change",
-    deleteBookmark: "Delete this bookmark? You cannot undo this.",
-    deleteFolder:
-      "Delete this folder? Its bookmarks and folders will move one level up.",
+    clearSearch: "Clear the search",
+    deleteBookmark: "Delete this bookmark?",
+    deleteBookmarkHint: "You cannot undo this.",
+    deleteFolder: "Delete this folder?",
+    deleteFolderHint: "Its bookmarks and folders will move one level up.",
+    emptyFolder: "Nothing here yet",
+    emptyFolderHint: "Add a bookmark or drag one here from the list.",
+    emptyTitle: "Your bookmarks will be here",
+    notFound: "Nothing found",
+    notFoundHint: "Try another word from the title or the address.",
+    localBadge: "Only on this Mac",
+    syncedBadge: "In sync with your account",
+    waitingBadge: "Waiting for a connection",
     edit: "Edit",
-    empty: "Nothing here yet.",
-    emptyHint: "Open a page in a browser and press",
+    emptyHint:
+      "Open a page in a browser and press the shortcut, or add an address by hand.",
     exists: "This bookmark already exists.",
     failed: "Something went wrong. Please try again.",
     folder: "Folder",
@@ -93,7 +112,6 @@ export const messages: Record<Language, Texts> = {
     name: "Name",
     newFolder: "New folder",
     noFolder: "No folder",
-    notFound: "Nothing found.",
     notWritten:
       "The bookmarks were not saved to the disk. Check the free space.",
     parent: "Inside folder",
@@ -122,12 +140,22 @@ export const messages: Record<Language, Texts> = {
     all: "Усе закладкі",
     cancel: "Скасаваць",
     changeShortcut: "Змяніць",
-    deleteBookmark: "Выдаліць закладку? Вярнуць яе будзе нельга.",
-    deleteFolder:
-      "Выдаліць папку? Закладкі і папкі з яе пяройдуць на ўзровень вышэй.",
+    clearSearch: "Ачысціць пошук",
+    deleteBookmark: "Выдаліць закладку?",
+    deleteBookmarkHint: "Вярнуць яе будзе нельга.",
+    deleteFolder: "Выдаліць папку?",
+    deleteFolderHint: "Закладкі і папкі з яе пяройдуць на ўзровень вышэй.",
+    emptyFolder: "Тут пакуль пуста",
+    emptyFolderHint: "Дадайце закладку або перацягніце яе сюды са спіса.",
+    emptyTitle: "Тут будуць вашы закладкі",
+    notFound: "Нічога не знайшлося",
+    notFoundHint: "Паспрабуйце іншае слова з назвы або адраса.",
+    localBadge: "Толькі на гэтым Mac",
+    syncedBadge: "У акаўнце і на Mac",
+    waitingBadge: "Чакае сувязі з акаўнтам",
     edit: "Змяніць",
-    empty: "Тут пакуль пуста.",
-    emptyHint: "Адкрыйце старонку ў браўзеры і націсніце",
+    emptyHint:
+      "Адкрыйце старонку ў браўзеры і націсніце спалучэнне або дадайце адрас уручную.",
     exists: "Такая закладка ўжо ёсць.",
     failed: "Не атрымалася. Паспрабуйце яшчэ раз.",
     folder: "Папка",
@@ -150,7 +178,6 @@ export const messages: Record<Language, Texts> = {
     name: "Назва",
     newFolder: "Новая папка",
     noFolder: "Без папкі",
-    notFound: "Нічога не знайшлося.",
     notWritten: "Закладкі не запісаліся на дыск. Праверце вольнае месца.",
     parent: "Унутры папкі",
     pressShortcut: "Націсніце новае спалучэнне",
@@ -178,12 +205,22 @@ export const messages: Record<Language, Texts> = {
     all: "Все закладки",
     cancel: "Отмена",
     changeShortcut: "Изменить",
-    deleteBookmark: "Удалить закладку? Вернуть её будет нельзя.",
-    deleteFolder:
-      "Удалить папку? Закладки и папки из неё перейдут на уровень выше.",
+    clearSearch: "Очистить поиск",
+    deleteBookmark: "Удалить закладку?",
+    deleteBookmarkHint: "Вернуть её будет нельзя.",
+    deleteFolder: "Удалить папку?",
+    deleteFolderHint: "Закладки и папки из неё перейдут на уровень выше.",
+    emptyFolder: "Здесь пока пусто",
+    emptyFolderHint: "Добавьте закладку или перетащите её сюда из списка.",
+    emptyTitle: "Здесь будут ваши закладки",
+    notFound: "Ничего не нашлось",
+    notFoundHint: "Попробуйте другое слово из названия или адреса.",
+    localBadge: "Только на этом Mac",
+    syncedBadge: "В аккаунте и на Mac",
+    waitingBadge: "Ждёт связи с аккаунтом",
     edit: "Изменить",
-    empty: "Здесь пока пусто.",
-    emptyHint: "Откройте страницу в браузере и нажмите",
+    emptyHint:
+      "Откройте страницу в браузере и нажмите сочетание или добавьте адрес вручную.",
     exists: "Такая закладка уже есть.",
     failed: "Не получилось. Попробуйте ещё раз.",
     folder: "Папка",
@@ -206,7 +243,6 @@ export const messages: Record<Language, Texts> = {
     name: "Название",
     newFolder: "Новая папка",
     noFolder: "Без папки",
-    notFound: "Ничего не нашлось.",
     notWritten: "Закладки не записались на диск. Проверьте свободное место.",
     parent: "Внутри папки",
     pressShortcut: "Нажмите новое сочетание",

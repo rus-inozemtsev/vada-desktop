@@ -1,7 +1,8 @@
 /**
  * @see https://developer.mozilla.org/en-US/docs/Web/API/HTML_Drag_and_Drop_API
  */
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
+import { Icon, type IconName } from "@/components/Icon";
 import { allowDrop, type DroppedItem, readDrop, startDrag } from "@/lib/drag";
 import type { Section } from "@/lib/native";
 
@@ -12,7 +13,10 @@ interface SectionButtonProps {
   onSelect: () => void;
   /** Handles an item that is dropped on the button. Without it nothing can be dropped. */
   onDropItem?: (item: DroppedItem) => void;
-  children: ReactNode;
+  icon: IconName;
+  label: string;
+  /** Number of bookmarks in the section. */
+  count?: number;
 }
 
 /** Button that opens a section and accepts dragged bookmarks and folders. */
@@ -21,7 +25,9 @@ export function SectionButton({
   isCurrent,
   onSelect,
   onDropItem,
-  children,
+  icon,
+  label,
+  count,
 }: SectionButtonProps) {
   const [isTarget, setIsTarget] = useState(false);
   const isFolder = section !== "all" && section !== "none";
@@ -51,9 +57,15 @@ export function SectionButton({
           onDropItem?.(item);
         }
       }}
-      className={`min-w-0 flex-1 truncate rounded-lg px-2.5 py-1.5 text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-foreground/30 aria-[current=true]:bg-line/60 ${isTarget ? "ring-2 ring-danger" : ""}`}
+      className={`flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left outline-none hover:bg-line/40 focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:ring-inset aria-[current=true]:bg-line/60 aria-[current=true]:font-semibold pointer-coarse:h-11 ${isTarget ? "ring-2 ring-danger ring-inset" : ""}`}
     >
-      {children}
+      <Icon name={icon} className={isCurrent ? "text-danger" : "text-muted"} />
+      <span className="truncate">{label}</span>
+      {count !== undefined && count > 0 && (
+        <span className="ml-auto text-xs font-normal text-muted tabular-nums">
+          {count}
+        </span>
+      )}
     </button>
   );
 }

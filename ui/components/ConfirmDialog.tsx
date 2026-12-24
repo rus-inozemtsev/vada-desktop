@@ -3,7 +3,8 @@ import type { Texts } from "@/lib/messages";
 
 /** Properties of the question. */
 interface ConfirmDialogProps {
-  question: string;
+  title: string;
+  text: string;
   texts: Texts;
   onConfirm: () => Promise<void>;
   onClose: () => void;
@@ -11,20 +12,22 @@ interface ConfirmDialogProps {
 
 /** Question before a deletion. */
 export function ConfirmDialog({
-  question,
+  title,
+  text,
   texts,
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
   return (
     <Dialog
-      title={texts.remove}
+      title={title}
       submitLabel={texts.remove}
+      isDangerous
       texts={texts}
       onSubmit={onConfirm}
       onClose={onClose}
     >
-      <p>{question}</p>
+      <p className="text-muted">{text}</p>
     </Dialog>
   );
 }

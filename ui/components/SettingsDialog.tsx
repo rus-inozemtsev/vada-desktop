@@ -10,7 +10,10 @@ import {
   setShortcut,
   type State,
 } from "@/lib/native";
-import { KEY, PRIMARY_BUTTON, TEXT_BUTTON } from "@/lib/styles";
+import { ACTION_BUTTON, QUIET_BUTTON } from "@/lib/styles";
+
+/** Styles of a button in a section of the settings. */
+const BORDERED_BUTTON = `border border-line bg-white text-foreground ${QUIET_BUTTON}`;
 
 /** Codes of the modifier keys. */
 const MODIFIER_CODE = /^(Control|Alt|Shift|Meta)(Left|Right)$/;
@@ -94,19 +97,21 @@ export function SettingsDialog({
       }}
       onKeyDown={record}
       aria-label={texts.settings}
-      className="m-auto w-full max-w-lg rounded-2xl bg-background p-6 text-foreground backdrop:bg-foreground/30"
+      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-background p-6 text-sm text-foreground shadow-xl backdrop:bg-foreground/30"
     >
-      <h2 className="text-xl font-semibold">{texts.settings}</h2>
-      <div className="my-5 flex flex-col gap-5">
+      <h2 className="text-lg font-semibold">{texts.settings}</h2>
+      <div className="mt-4 mb-6 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
         <section className="flex flex-col items-start gap-2">
           <h3 className="font-semibold">{texts.account}</h3>
-          <p>{state.isSignedIn ? accountText : texts.localOnly}</p>
-          <div className="flex gap-5">
+          <p className="text-muted">
+            {state.isSignedIn ? accountText : texts.localOnly}
+          </p>
+          <div className="mt-1 flex gap-2">
             <button
               type="button"
               tabIndex={0}
               onClick={() => void runAction("account")}
-              className={TEXT_BUTTON}
+              className={BORDERED_BUTTON}
             >
               {state.isSignedIn ? texts.signOut : texts.signIn}
             </button>
@@ -114,7 +119,7 @@ export function SettingsDialog({
               type="button"
               tabIndex={0}
               onClick={() => void runAction("website")}
-              className={TEXT_BUTTON}
+              className={BORDERED_BUTTON}
             >
               {texts.website}
             </button>
@@ -122,8 +127,8 @@ export function SettingsDialog({
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="font-semibold">{texts.shortcut}</h3>
-          <div className="flex items-center gap-4">
-            <kbd className={KEY}>
+          <div className="flex items-center gap-2">
+            <kbd className="rounded-lg border border-line bg-white px-3 py-1.5 font-sans font-semibold">
               {isRecording ? texts.pressShortcut : state.shortcut}
             </kbd>
             <button
@@ -133,7 +138,7 @@ export function SettingsDialog({
                 setError("");
                 setIsRecording(true);
               }}
-              className={TEXT_BUTTON}
+              className={BORDERED_BUTTON}
             >
               {texts.changeShortcut}
             </button>
@@ -149,7 +154,7 @@ export function SettingsDialog({
               const { checked } = event.target;
               void change(() => setLaunchAtLogin(checked));
             }}
-            className="accent-danger"
+            className="size-4 accent-danger"
           />
           {texts.launchAtLogin}
         </label>
@@ -159,12 +164,12 @@ export function SettingsDialog({
           </p>
         )}
       </div>
-      <div className="flex items-center gap-5">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           tabIndex={0}
           onClick={() => ref.current?.close()}
-          className={PRIMARY_BUTTON}
+          className={ACTION_BUTTON}
         >
           {texts.keys.done}
         </button>
@@ -174,7 +179,7 @@ export function SettingsDialog({
             type="button"
             tabIndex={0}
             onClick={() => void runAction("update")}
-            className={TEXT_BUTTON}
+            className={BORDERED_BUTTON}
           >
             {texts.update}
           </button>

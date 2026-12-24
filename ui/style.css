@@ -3,6 +3,13 @@
  */
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Commissioner";
+  src: url("./fonts/commissioner.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: oblique 0deg 12deg;
+}
+
 @theme inline {
   --color-background: var(--color-orange-50);
   --color-foreground: var(--color-neutral-950);
@@ -10,11 +17,17 @@
   --color-line: var(--color-orange-200);
   --color-hover: var(--color-orange-100);
   --color-danger: var(--color-red-700);
-  --font-sans: system-ui, sans-serif;
-  --font-heading: system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --font-weight-medium: 450;
+  --font-sans: "Commissioner", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
+  h1,
+  h2 {
+    @apply font-semibold tracking-tight;
+  }
+
   body {
     @apply cursor-default bg-background text-sm text-foreground select-none;
   }

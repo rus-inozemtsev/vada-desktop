@@ -1,3 +1,4 @@
+import { Icon } from "@/components/Icon";
 import { flattenTree } from "@/lib/folders";
 import { FIELD } from "@/lib/styles";
 import type { Folder } from "@/lib/native";
@@ -27,21 +28,27 @@ export function FolderSelect({
 }: FolderSelectProps) {
   return (
     <label className="block space-y-1.5">
-      <span className="block">{label}</span>
-      <select
-        tabIndex={0}
-        name={name}
-        defaultValue={value ?? ""}
-        className={FIELD}
-      >
-        <option value="">{emptyLabel}</option>
-        {flattenTree(folders, excludedId).map(({ folder, depth }) => (
-          <option key={folder.id} value={folder.id}>
-            {INDENT.repeat(depth)}
-            {folder.name}
-          </option>
-        ))}
-      </select>
+      <span className="block font-medium">{label}</span>
+      <span className="relative block">
+        <select
+          tabIndex={0}
+          name={name}
+          defaultValue={value ?? ""}
+          className={`appearance-none pr-9 ${FIELD}`}
+        >
+          <option value="">{emptyLabel}</option>
+          {flattenTree(folders, excludedId).map(({ folder, depth }) => (
+            <option key={folder.id} value={folder.id}>
+              {INDENT.repeat(depth)}
+              {folder.name}
+            </option>
+          ))}
+        </select>
+        <Icon
+          name="chevron"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rotate-90 text-muted"
+        />
+      </span>
     </label>
   );
 }

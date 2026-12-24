@@ -46,7 +46,7 @@ export function BookmarkDialog({
       }
     >
       <label className="block space-y-1.5">
-        <span className="block">{texts.address}</span>
+        <span className="block font-medium">{texts.address}</span>
         <input
           name="url"
           type="url"
@@ -57,7 +57,7 @@ export function BookmarkDialog({
         />
       </label>
       <label className="block space-y-1.5">
-        <span className="block">{texts.name}</span>
+        <span className="block font-medium">{texts.name}</span>
         <input
           name="title"
           maxLength={1000}
