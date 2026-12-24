@@ -21,7 +21,6 @@ mod profile;
 mod shortcut;
 mod sync;
 mod tray;
-mod updates;
 mod window;
 
 use std::{
@@ -48,6 +47,14 @@ const LIBRARY_FILE: &str = "bookmarks.json";
 
 /// Name of the file with the name and the email of the user.
 const PROFILE_FILE: &str = "profile.json";
+
+/// Settings of the updates.
+const UPDATES: plotno_updater::Options = plotno_updater::Options {
+    windows: &[window::LABEL],
+    language: || TEXTS.language,
+    show_window: window::show,
+    website: None,
+};
 
 /// Lock that is held while a page is being read.
 static READING: Mutex<()> = Mutex::new(());
@@ -144,16 +151,9 @@ fn toggle_account(app: &AppHandle) {
     });
 }
 
-/// Installs a new version if there is one.
-fn install_update(app: &AppHandle) {
-    let updated = app.clone();
-    run(app, move || updates::install(&updated));
-}
-
 fn main() {
-    tauri::Builder::default()
+    plotno_updater::attach(tauri::Builder::default(), UPDATES)
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![LOGIN_ARGUMENT]),
@@ -188,7 +188,6 @@ fn main() {
             shortcut::start(app);
             menu::create(app)?;
             tray::create(app)?;
-            updates::watch(app);
             sync::start(app);
             if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
                 window::show(app);

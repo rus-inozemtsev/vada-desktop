@@ -18,7 +18,6 @@ export interface Texts {
   deleteDataTitle: string;
   deleted: string;
   undo: string;
-  updateAvailable: string;
   clearSearch: string;
   emptyFolder: string;
   notFound: string;
@@ -99,7 +98,6 @@ export const messages: Record<Language, Texts> = {
     deleteDataTitle: "Delete the data on this Mac?",
     deleted: "Deleted",
     undo: "Undo",
-    updateAvailable: "A new version is available",
     clearSearch: "Clear the search",
     emptyFolder: "Nothing here yet. Create a bookmark or drag one here.",
     notFound: "Nothing found",
@@ -182,7 +180,6 @@ export const messages: Record<Language, Texts> = {
     deleteDataTitle: "Выдаліць даныя з гэтага Mac?",
     deleted: "Выдалена",
     undo: "Вярнуць",
-    updateAvailable: "Даступная новая версія",
     clearSearch: "Ачысціць пошук",
     emptyFolder: "Тут пакуль пуста. Стварыце закладку або перацягніце яе сюды.",
     notFound: "Нічога не знайшлося",
@@ -264,7 +261,6 @@ export const messages: Record<Language, Texts> = {
     deleteDataTitle: "Удалить данные с этого Mac?",
     deleted: "Удалено",
     undo: "Вернуть",
-    updateAvailable: "Доступна новая версия",
     clearSearch: "Очистить поиск",
     emptyFolder: "Здесь пока пусто. Создайте закладку или перетащите её сюда.",
     notFound: "Ничего не нашлось",

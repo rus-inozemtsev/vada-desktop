@@ -142,7 +142,7 @@ export function SettingsDialog({
         </label>
         <section className="flex items-center gap-3">
           <span className="min-w-0 flex-1 text-muted">
-            {state.hasUpdate ? texts.updateAvailable : `Vada ${state.version}`}
+            {`Vada ${state.version}`}
           </span>
           <button
             type="button"
@@ -158,7 +158,7 @@ export function SettingsDialog({
             onClick={() => void runAction("update")}
             className={BORDERED_BUTTON}
           >
-            {state.hasUpdate ? texts.update : texts.checkUpdates}
+            {texts.checkUpdates}
           </button>
         </section>
         {error && (

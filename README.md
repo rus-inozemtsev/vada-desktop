@@ -12,7 +12,7 @@ Open the app again, or choose Open bookmarks in its menu, to see the window with
 - the shortcut: a letter or a digit with at least two modifier keys
 - the launch at login
 
-The app looks for new versions in the background and offers to install them.
+[plotno-updater](https://github.com/rus-inozemtsev/plotno-updater) looks for new versions in the background and offers to install them. `⌘U` installs a new version and `⌥⌘U` hides the offer.
 
 | Browser                                                  | How the app reads the page                         | Permission    |
 | -------------------------------------------------------- | -------------------------------------------------- | ------------- |

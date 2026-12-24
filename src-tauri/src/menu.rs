@@ -6,7 +6,7 @@ use tauri::{
     menu::{MenuBuilder, SubmenuBuilder},
 };
 
-use crate::{install_update, messages::TEXTS, open_docs, tray::create_item, window};
+use crate::{messages::TEXTS, open_docs, tray::create_item, window};
 
 /// Creates the menu of the app in the language of the user.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -14,7 +14,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     settings.set_accelerator(Some("Cmd+,"))?;
     let main = SubmenuBuilder::new(app, "Vada")
         .about_with_text(TEXTS.about, None)
-        .item(&create_item(app, TEXTS.check_updates, install_update)?)
+        .item(&create_item(
+            app,
+            TEXTS.check_updates,
+            plotno_updater::check,
+        )?)
         .separator()
         .item(&settings)
         .separator()

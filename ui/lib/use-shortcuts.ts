@@ -29,7 +29,6 @@ interface ShortcutActions {
   onShowSections: () => void;
   /** Signs the user in or out. */
   onToggleAccount: () => void;
-  onUpdate: () => void;
   onOpenWebsite: () => void;
   /** Clears the search or hides the window. */
   onEscape: () => void;
@@ -72,7 +71,6 @@ export function useShortcuts(actions: ShortcutActions): void {
       keys = {
         KeyK: focusSearch,
         KeyN: actions.onAddBookmark,
-        KeyU: actions.onUpdate,
         Slash: actions.onShowHelp,
         ...(!isTyping && { ...listKeys, KeyZ: actions.onUndo }),
       };

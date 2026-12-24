@@ -47,7 +47,6 @@ export interface State {
   /** Number of milliseconds between the Unix epoch and the latest successful exchange. */
   syncedAt: number | null;
   isLaunchedAtLogin: boolean;
-  hasUpdate: boolean;
   version: string;
 }
 

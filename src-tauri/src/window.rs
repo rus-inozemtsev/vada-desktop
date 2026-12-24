@@ -16,16 +16,15 @@ use crate::{
     account,
     browsers::{self, Browser},
     config::VADA_URL,
-    install_update,
     library::{self, ChangeError, Contents, Saved},
     messages::TEXTS,
     open_docs, open_page,
     profile::{self, Profile, User},
-    shortcut, sync, toggle_account, tray, updates,
+    shortcut, sync, toggle_account, tray,
 };
 
 /// Label of the window.
-const LABEL: &str = "main";
+pub const LABEL: &str = "main";
 
 /// Event about a change of the state or of the bookmarks.
 const STATE_EVENT: &str = "state-changed";
@@ -70,7 +69,6 @@ pub struct State {
     /// Number of milliseconds between the Unix epoch and the latest successful exchange.
     synced_at: Option<u64>,
     is_launched_at_login: bool,
-    has_update: bool,
     version: String,
 }
 
@@ -214,7 +212,6 @@ pub fn get_state(app: AppHandle) -> State {
         user: profile.user,
         synced_at: profile.synced_at,
         is_launched_at_login: app.autolaunch().is_enabled().unwrap_or(false),
-        has_update: updates::is_available(),
         version: app.package_info().version.to_string(),
     }
 }
@@ -368,7 +365,7 @@ pub fn run_action(app: AppHandle, action: &str) {
         "sync" => sync::request(),
         "docs" => open_docs(&app),
         "website" => open_page(&app, VADA_URL.into()),
-        "update" => install_update(&app),
+        "update" => plotno_updater::check(&app),
         _ => eprintln!("Unknown action: {action}"),
     }
 }

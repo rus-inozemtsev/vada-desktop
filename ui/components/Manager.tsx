@@ -264,7 +264,6 @@ export function Manager({
       setTimeout(focusSections);
     },
     onToggleAccount: () => void runAction("account"),
-    onUpdate: () => void runAction("update"),
     onOpenWebsite: () => void runAction("website"),
     onEscape: () => {
       if (search) {
@@ -439,22 +438,6 @@ export function Manager({
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-4">
-          {state.hasUpdate && (
-            <p className="mx-3 mb-2 flex items-center gap-2 rounded-control bg-hover py-1 pr-1 pl-3">
-              <span className="min-w-0 flex-1 truncate">
-                {texts.updateAvailable}
-              </span>
-              <button
-                tabIndex={0}
-                type="button"
-                onClick={() => void runAction("update")}
-                className={`font-semibold text-foreground ${QUIET_BUTTON}`}
-              >
-                {texts.update}
-                <kbd className={KEY}>⌘U</kbd>
-              </button>
-            </p>
-          )}
           <div className="px-3 lg:hidden">
             <button
               tabIndex={0}

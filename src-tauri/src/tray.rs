@@ -10,7 +10,7 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
-use crate::{install_update, messages::TEXTS, save_page, shortcut, updates, window};
+use crate::{messages::TEXTS, save_page, shortcut, window};
 
 /// Identifier of the tray icon.
 const TRAY_ID: &str = "main";
@@ -18,11 +18,8 @@ const TRAY_ID: &str = "main";
 /// Time during which a message stays next to the tray icon.
 const MESSAGE_DURATION: Duration = Duration::from_millis(1500);
 
-/// Menu items that change while the app is running.
-struct ChangingItems {
-    save: MenuItem<Wry>,
-    update: MenuItem<Wry>,
-}
+/// Menu item that shows the shortcut.
+struct SaveItem(MenuItem<Wry>);
 
 /// Creates a menu item with an action.
 pub fn create_item(
@@ -37,19 +34,20 @@ pub fn create_item(
 
 /// Adds the app icon with its menu to the system menu bar.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let items = ChangingItems {
-        save: create_item(app, TEXTS.save_page, save_page)?,
-        update: create_item(app, TEXTS.check_updates, install_update)?,
-    };
+    let save = create_item(app, TEXTS.save_page, save_page)?;
     let menu = MenuBuilder::new(app)
-        .item(&items.save)
+        .item(&save)
         .item(&create_item(app, TEXTS.open, window::show)?)
         .item(&create_item(app, TEXTS.settings, window::show_settings)?)
-        .item(&items.update)
+        .item(&create_item(
+            app,
+            TEXTS.check_updates,
+            plotno_updater::check,
+        )?)
         .separator()
         .quit_with_text(TEXTS.quit)
         .build()?;
-    app.manage(items);
+    app.manage(SaveItem(save));
     TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(include_image!("icons/tray.png"))
         .tooltip("Vada")
@@ -59,20 +57,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Updates the menu items that depend on the state of the app.
+/// Shows the current shortcut in the menu.
 pub fn refresh(app: &AppHandle) {
-    let items = app.state::<ChangingItems>();
-    let update = if updates::is_available() {
-        TEXTS.install_update
-    } else {
-        TEXTS.check_updates
-    };
-    let result = items.update.set_text(update).and_then(|_| {
-        items
-            .save
-            .set_accelerator(Some(shortcut::current(app).to_string()))
-    });
-    if let Err(error) = result {
+    let shortcut = shortcut::current(app).to_string();
+    if let Err(error) = app.state::<SaveItem>().0.set_accelerator(Some(shortcut)) {
         eprintln!("Failed to update the menu: {error}");
     }
 }
