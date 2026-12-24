@@ -97,7 +97,10 @@ export function Manager({ state, texts }: ManagerProps) {
         sectionsLabel={texts.folders}
         sections={sections}
         status={
-          <span className={isWaiting ? "text-danger" : "text-muted"}>
+          <span
+            role="status"
+            className={isWaiting ? "text-danger" : "text-muted"}
+          >
             {state.isSignedIn ? texts.sync[state.sync] : texts.localBadge}
           </span>
         }
