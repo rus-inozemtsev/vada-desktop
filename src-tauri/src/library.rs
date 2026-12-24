@@ -20,7 +20,7 @@ use crate::error::SaveError;
 const MAX_NAME_LENGTH: usize = 200;
 
 /// Longest title of a bookmark, in characters.
-const MAX_TITLE_LENGTH: usize = 500;
+pub const MAX_TITLE_LENGTH: usize = 1000;
 
 /// Longest address of a bookmark, in bytes.
 const MAX_URL_LENGTH: usize = 8192;
@@ -485,6 +485,18 @@ mod tests {
         assert_eq!(copy.contents(), library.contents());
         assert_eq!(copy.contents().folders[0].name, "Work");
         assert!(copy.has_changes());
+    }
+
+    #[test]
+    fn keeps_a_title_of_the_longest_length() {
+        let mut library = create();
+        let title = "я".repeat(MAX_TITLE_LENGTH);
+        library.add_bookmark("https://a.test", "", None).unwrap();
+        let id = library.contents().bookmarks[0].id;
+        library
+            .edit_bookmark(id, "https://a.test", &format!("{title}я"), None)
+            .unwrap();
+        assert_eq!(library.contents().bookmarks[0].title, title);
     }
 
     #[test]

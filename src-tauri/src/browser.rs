@@ -9,7 +9,7 @@ use objc2_foundation::{NSBundle, NSString, NSURL};
 
 use serde::Serialize;
 
-use crate::{error::SaveError, keyboard};
+use crate::{error::SaveError, keyboard, library::MAX_TITLE_LENGTH};
 
 /// AppleScript expression that returns the address and the title of the active tab in Chromium browsers.
 const CHROMIUM_TAB: &str =
@@ -35,9 +35,6 @@ const SCRIPTABLE: [(&str, &str); 14] = [
     ("org.chromium.Chromium", CHROMIUM_TAB),
     ("ru.yandex.desktop.yandex-browser", CHROMIUM_TAB),
 ];
-
-/// Largest number of characters in the title of a bookmark.
-const MAX_TITLE_LENGTH: usize = 500;
 
 /// Code of the AppleScript error about a missing automation permission.
 const NOT_AUTHORIZED: &str = "(-1743)";

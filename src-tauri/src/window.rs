@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::{
     account,
     browsers::{self, Browser},
-    config::VADA_URL,
+    config::{APP_PATH, VADA_URL},
     library::{self, ChangeError, Contents, Saved},
     messages::TEXTS,
     open_docs, open_page,
@@ -364,7 +364,7 @@ pub fn run_action(app: AppHandle, action: &str) {
         "hide" => hide(&app),
         "sync" => sync::request(),
         "docs" => open_docs(&app),
-        "website" => open_page(&app, VADA_URL.into()),
+        "website" => open_page(&app, format!("{VADA_URL}{APP_PATH}")),
         "update" => plotno_updater::check(&app),
         _ => eprintln!("Unknown action: {action}"),
     }
