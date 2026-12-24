@@ -31,7 +31,7 @@ After a sign-in the app exchanges changes with the service: at launch, after eac
 
 ## Development
 
-The interface is shared with the website, so keep the repository [vada](https://github.com/rus-inozemtsev/vada) in the neighboring folder. `scripts/build-ui.ts` takes the components and the rules from `vada/web`. A file in `ui` takes the place of the file with the same path there:
+The interface is shared with the website, so keep the repository [vada](https://github.com/rus-inozemtsev/vada) in the neighboring folder and run `bun install` in `vada/web`. A release takes only the published version of it. `scripts/build-ui.ts` takes the components and the rules from `vada/web`. A file in `ui` takes the place of the file with the same path there:
 
 | File                | Difference from the website                           |
 | ------------------- | ----------------------------------------------------- |
@@ -54,7 +54,7 @@ bun tauri dev
 `bun install` sets up a pre-commit hook that checks the scripts with the tools of Bun and the format of the Rust code. Run the same checks by hand:
 
 ```bash
-bun run check
+bun run check && bun run test
 ```
 
 Run in `src-tauri`:

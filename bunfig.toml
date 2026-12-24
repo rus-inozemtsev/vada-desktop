@@ -2,3 +2,6 @@
 
 [lint.rules]
 curly = "error"
+
+[test]
+preload = ["./scripts/test-setup.ts"]

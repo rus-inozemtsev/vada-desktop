@@ -7,9 +7,10 @@
   "scripts": {
     "icons": "bun scripts/icons.ts",
     "tauri": "tauri",
-    "release:build": "bun --env-file=$HOME/.tauri/vada-desktop.env tauri build && bun --env-file=$HOME/.tauri/vada-desktop.env scripts/release-files.ts",
-    "release:publish": "git push origin main && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/vada-desktop --target main --generate-notes",
+    "release:build": "bun scripts/check-website.ts && bun --env-file=$HOME/.tauri/vada-desktop.env tauri build && bun --env-file=$HOME/.tauri/vada-desktop.env scripts/release-files.ts",
+    "release:publish": "git push origin main && gh release create v$npm_package_version src-tauri/target/release/upload/* --repo rus-inozemtsev/vada-desktop --target main --generate-notes --notes \"Interface: rus-inozemtsev/vada@$(git -C ../vada rev-parse HEAD)\"",
     "check": "bun lint && bun fmt --check && bun check && cargo fmt --check --manifest-path src-tauri/Cargo.toml",
+    "test": "bun test ui",
     "prepare": "husky",
     "build:ui": "bun scripts/build-ui.ts"
   },

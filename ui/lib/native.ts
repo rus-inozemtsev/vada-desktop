@@ -72,7 +72,7 @@ export function holdChange(change: Change | null): Promise<void> {
 
 /** Deletes the bookmarks from this computer and signs the user out. */
 export function deleteData(): Promise<void> {
-  return invoke("delete_data");
+  return invokeChange("delete_data", {});
 }
 
 /** Installed browser. */

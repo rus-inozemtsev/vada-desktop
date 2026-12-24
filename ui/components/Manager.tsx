@@ -58,16 +58,6 @@ function browserCommands(browsers: Browser[]): Commands {
   );
 }
 
-/** Closes the panel with the sections, or hides the window. */
-function leave(): void {
-  const panel = document.getElementById(SECTIONS_PANEL);
-  if (panel?.matches(":popover-open")) {
-    panel.hidePopover();
-  } else {
-    void runAction("hide");
-  }
-}
-
 /** Bookmarks with the folder tree and the search. */
 export function Manager({ state, texts }: ManagerProps) {
   const browsers = useBrowsers();
@@ -81,7 +71,9 @@ export function Manager({ state, texts }: ManagerProps) {
     </ActionButton>
   );
 
-  const sections = <Sections {...FIRST_SCREEN} texts={texts} />;
+  const sections = (
+    <Sections {...FIRST_SCREEN} locale={state.language} texts={texts} />
+  );
 
   const tools = (
     <div className="flex flex-col border-t border-line px-1 py-2">
@@ -153,7 +145,7 @@ export function Manager({ state, texts }: ManagerProps) {
           {tools}
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-[calc(var(--bottom-bar,0px)+1rem)]">
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto scroll-pb-[var(--bottom-bar,0px)] px-1 pt-1 pb-[calc(var(--bottom-bar,0px)+1rem)]">
           <SectionHeading {...FIRST_SCREEN} texts={texts} />
           <BookmarkList
             {...FIRST_SCREEN}
@@ -212,7 +204,7 @@ export function Manager({ state, texts }: ManagerProps) {
       <BottomBar
         {...FIRST_SCREEN}
         texts={{
-          bookmarks: texts.all,
+          bookmarks: texts.bookmarks,
           folders: texts.folders,
           add: texts.add,
         }}
@@ -221,10 +213,12 @@ export function Manager({ state, texts }: ManagerProps) {
         id={SECTIONS_PANEL}
         popover="auto"
         aria-label={texts.folders}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-3/4 w-full max-w-none overflow-y-auto overscroll-contain rounded-t-panel border-t border-line bg-window p-3 text-sm text-foreground shadow-xl backdrop:bg-shade"
+        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-3/4 w-full max-w-none flex-col rounded-t-panel border-t border-line bg-window px-2 pt-3 text-sm text-foreground shadow-xl backdrop:bg-shade open:flex"
       >
-        {sections}
-        <div className="mt-3">{tools}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-1 pb-3">
+          {sections}
+        </div>
+        {tools}
       </nav>
 
       <ShortcutsDialog
@@ -232,8 +226,8 @@ export function Manager({ state, texts }: ManagerProps) {
         done={texts.keys.done}
         rows={shortcutRows(texts, {
           add: ["⌘N", "N"],
-          extra: [
-            [["⌘1…9"], texts.openInBrowser],
+          bookmark: [[["⌘1…9"], texts.openInBrowser]],
+          window: [
             [["⌘,"], texts.settings],
             [["⇧⌘L"], texts.keys.account],
             [["⌘U"], texts.update],
@@ -255,7 +249,7 @@ export function Manager({ state, texts }: ManagerProps) {
           KeyL: () => void runAction("account"),
           KeyO: () => void runAction("website"),
         }}
-        onEscape={leave}
+        onEscape={() => void runAction("hide")}
       />
     </div>
   );

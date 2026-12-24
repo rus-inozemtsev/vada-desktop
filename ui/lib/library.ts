@@ -14,7 +14,12 @@ let saved: Contents = { folders: [], bookmarks: [] };
 /** Identifiers of the items that are being deleted. */
 let hidden: string[] = [];
 
-/** Shows the contents without the hidden items and moves the contents of a hidden folder one level up. */
+/**
+ * Shows the contents without the hidden items.
+ *
+ * - leaves out the hidden folders and bookmarks
+ * - moves the contents of a hidden folder one level up
+ */
 function show(): void {
   const parents = new Map(
     saved.folders.map((item) => [item.id, item.parentId]),

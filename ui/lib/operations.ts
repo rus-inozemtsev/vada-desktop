@@ -1,6 +1,7 @@
 /**
  * Changes of the bookmarks through the app. They take the place of the changes on the website.
  */
+import { runChange } from "@/lib/actions";
 import type { BookmarkValues, FolderValues } from "@/lib/changes";
 import type { DroppedItem } from "@/lib/drag";
 import { library, loadLibrary } from "@/lib/library";
@@ -8,9 +9,15 @@ import { type Change, changeContents } from "@/lib/native";
 import { finishRemoval } from "@/lib/removal";
 import type { Bookmark, Folder } from "@/lib/types";
 
-/** Finishes the waiting deletion, applies a change and shows the result. */
+/**
+ * Applies a change and returns the identifier of a new folder.
+ *
+ * - finishes the waiting deletion and shows its error apart from the error of the change
+ * - gives the change to the app
+ * - shows the new contents
+ */
 async function apply(change: Change): Promise<string | null> {
-  await finishRemoval();
+  await runChange(finishRemoval);
   const id = await changeContents(change);
   await loadLibrary();
   return id;
@@ -41,7 +48,12 @@ export async function storeFolder(
   return folder?.id ?? id ?? "all";
 }
 
-/** Moves a dropped bookmark or folder to a folder. */
+/**
+ * Moves a dropped bookmark or folder to a folder.
+ *
+ * - finds the item
+ * - saves it with the other folder
+ */
 export async function moveItem(
   { kind, id }: DroppedItem,
   folderId: string | null,

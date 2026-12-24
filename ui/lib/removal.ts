@@ -1,6 +1,6 @@
 /**
  * Deletions that wait until the user can no longer undo them. They take the place of the deletions on
- * the website, because the app sends every change to the account at once.
+ * the website.
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Window/pagehide_event
  */
@@ -27,7 +27,13 @@ export const removal = createStore<Removal | null>(null);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** Deletes the item that waits for the end of the time. */
+/**
+ * Deletes the item that waits for the end of the time.
+ *
+ * - stops the timer
+ * - gives the deletion to the app
+ * - shows the contents that the app keeps
+ */
 export async function finishRemoval(): Promise<void> {
   const last = removal.get();
   if (!last) {
@@ -57,7 +63,12 @@ function startRemoval(next: Removal): void {
   timer = setTimeout(() => void runChange(finishRemoval), UNDO_TIME);
 }
 
-/** Deletes a bookmark and moves the focus to its neighbor. */
+/**
+ * Deletes a bookmark.
+ *
+ * - starts the time during which the deletion can be undone
+ * - moves the focus to the neighbor of the bookmark
+ */
 export async function removeBookmark({ id }: Bookmark): Promise<void> {
   const moveFocus = focusAfterRemoval(id);
   startRemoval({
@@ -67,7 +78,12 @@ export async function removeBookmark({ id }: Bookmark): Promise<void> {
   setTimeout(moveFocus);
 }
 
-/** Deletes a folder and opens its parent. */
+/**
+ * Deletes a folder.
+ *
+ * - starts the time during which the deletion can be undone
+ * - opens the parent of the folder and moves the focus to it
+ */
 export async function removeFolder({ id, parentId }: Folder): Promise<void> {
   const next = parentId ?? "all";
   startRemoval({
@@ -81,7 +97,13 @@ export async function removeFolder({ id, parentId }: Folder): Promise<void> {
   setTimeout(() => focusSection(next));
 }
 
-/** Returns the item that was just deleted. */
+/**
+ * Returns the item that was just deleted.
+ *
+ * - stops the timer
+ * - shows the item and tells the app to forget the deletion
+ * - moves the focus to the item
+ */
 export async function undoRemoval(): Promise<void> {
   const last = removal.get();
   if (last) {
