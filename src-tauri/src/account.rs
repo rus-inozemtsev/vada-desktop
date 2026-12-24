@@ -44,8 +44,15 @@ pub fn is_signed_in() -> bool {
     ACCOUNT.is_signed_in().unwrap_or(false)
 }
 
-/// Signs the user out and deletes the profile.
+/// Signs the user out.
+///
+/// - deletes the profile
+/// - deletes the tokens and revokes the refresh token
+/// - deletes the profile that a synchronization saved in the meantime
 pub fn sign_out() -> Result<(), SaveError> {
+    if let Err(error) = profile::clear() {
+        eprintln!("Failed to delete the profile: {error:?}");
+    }
     ACCOUNT.sign_out()?;
     profile::clear()
 }
