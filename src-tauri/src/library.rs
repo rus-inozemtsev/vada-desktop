@@ -384,6 +384,11 @@ impl Library {
         Ok(self.commit(data)?)
     }
 
+    /// Deletes everything from this computer without a change in the account.
+    pub fn clear(&mut self) -> Result<(), SaveError> {
+        self.commit(Data::default())
+    }
+
     /// Prepares the data for the exchange with the account of a user.
     ///
     /// - does nothing if the data belongs to this account or was never exchanged
@@ -528,6 +533,17 @@ mod tests {
         let answer = library.contents().clone();
         assert!(library.accept(answer, revision).unwrap());
         assert!(!library.has_changes());
+    }
+
+    #[test]
+    fn clears_only_this_computer() {
+        let mut library = create();
+        library.add_bookmark("https://a.test", "", None).unwrap();
+        let (_, revision) = library.changes_for("ann").unwrap();
+        library.clear().unwrap();
+        assert!(!library.accept(Contents::default(), revision).unwrap());
+        assert!(!library.has_changes());
+        assert!(library.contents().bookmarks.is_empty());
     }
 
     #[test]

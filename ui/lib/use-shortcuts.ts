@@ -8,7 +8,9 @@ import {
   focusSearch,
   focusSections,
   moveFocus,
+  moveFocusToEdge,
 } from "@/lib/focus";
+import { isCommand } from "@/lib/keys";
 
 /** Actions of the bookmark manager that have a key. */
 interface ShortcutActions {
@@ -18,7 +20,17 @@ interface ShortcutActions {
   onEdit: () => void;
   /** Deletes the item that has the focus. */
   onRemove: () => void;
+  /** Returns the item that was just deleted. */
+  onUndo: () => void;
   onShowHelp: () => void;
+  /** Opens the hidden list of the sections and moves the focus there. */
+  onShowSections: () => void;
+  /** Signs the user in or out. */
+  onToggleAccount: () => void;
+  onUpdate: () => void;
+  onOpenWebsite: () => void;
+  /** Clears the search or hides the window. */
+  onEscape: () => void;
 }
 
 /** Returns true if the element takes typed text. */
@@ -33,8 +45,8 @@ function isField(target: EventTarget | null): boolean {
  * Handles the keys of the bookmark manager.
  *
  * - identifies a key by its position, so that every keyboard layout works
- * - ignores keys with modifiers and keys that are pressed in an open form
- * - in the search field handles only the move to the results
+ * - ignores the keys that are pressed in an open form
+ * - in a field handles only the keys that do not change its text
  * - runs the action of the key
  */
 export function useShortcuts(actions: ShortcutActions): void {
@@ -42,33 +54,48 @@ export function useShortcuts(actions: ShortcutActions): void {
     if (
       event.defaultPrevented ||
       event.isComposing ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
       document.querySelector("dialog[open]")
     ) {
       return;
     }
-    if (isField(event.target)) {
-      if (event.code === "ArrowDown" && focusBookmarks()) {
-        event.preventDefault();
-      }
-      return;
-    }
-    const keys: Record<string, () => void> = {
-      Slash: event.shiftKey ? actions.onShowHelp : focusSearch,
-      KeyN: actions.onAddBookmark,
-      KeyF: actions.onAddFolder,
+    const { code, ctrlKey, metaKey, altKey, shiftKey } = event;
+    const isTyping = isField(event.target);
+    const listKeys: Record<string, () => void> = {
       KeyE: actions.onEdit,
       Delete: actions.onRemove,
       Backspace: actions.onRemove,
-      ArrowDown: () => moveFocus(1),
-      ArrowUp: () => moveFocus(-1),
-      ArrowLeft: focusSections,
-      ArrowRight: focusBookmarks,
     };
-    const action = keys[event.code];
-    if (action && (!event.repeat || event.code.startsWith("Arrow"))) {
+    let keys: Record<string, () => void> = {};
+    if (isCommand(event) && !shiftKey) {
+      keys = {
+        KeyK: focusSearch,
+        KeyN: actions.onAddBookmark,
+        KeyU: actions.onUpdate,
+        Slash: actions.onShowHelp,
+        ...(!isTyping && { ...listKeys, KeyZ: actions.onUndo }),
+      };
+    } else if (isCommand(event)) {
+      keys = { KeyL: actions.onToggleAccount, KeyO: actions.onOpenWebsite };
+    } else if (!ctrlKey && !altKey && !metaKey) {
+      keys = isTyping
+        ? { ArrowDown: focusBookmarks, Escape: actions.onEscape }
+        : {
+            ...listKeys,
+            Slash: shiftKey ? actions.onShowHelp : focusSearch,
+            KeyN: actions.onAddBookmark,
+            KeyF: actions.onAddFolder,
+            ArrowDown: () => moveFocus(1),
+            ArrowUp: () => moveFocus(-1),
+            ArrowLeft: () => focusSections() || actions.onShowSections(),
+            ArrowRight: focusBookmarks,
+            Home: () => moveFocusToEdge("first"),
+            End: () => moveFocusToEdge("last"),
+            Escape: actions.onEscape,
+          };
+    }
+    const action = keys[code];
+    const isSelect = event.target instanceof HTMLSelectElement;
+    if (action && !isSelect && (!event.repeat || code.startsWith("Arrow"))) {
       event.preventDefault();
       action();
     }

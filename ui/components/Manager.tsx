@@ -7,7 +7,6 @@ import {
   type BookmarkValues,
 } from "@/components/BookmarkDialog";
 import { BookmarkRow } from "@/components/BookmarkRow";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { FolderDialog, type FolderValues } from "@/components/FolderDialog";
 import { FolderTree } from "@/components/FolderTree";
@@ -15,25 +14,32 @@ import { Icon } from "@/components/Icon";
 import { IconButton } from "@/components/IconButton";
 import { SectionButton } from "@/components/SectionButton";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
+import { UndoNotice } from "@/components/UndoNotice";
 import { Waves } from "@/components/Waves";
 import type { DroppedItem } from "@/lib/drag";
 import {
   focusAfterRemoval,
+  focusBookmark,
   focusedBookmark,
   focusedSection,
   focusSection,
+  focusSections,
 } from "@/lib/focus";
 import { errorText, type Texts } from "@/lib/messages";
 import {
   type Bookmark,
+  type Change,
   changeContents,
   type Contents,
   type Folder,
+  holdChange,
+  runAction,
   type Section,
   type State,
 } from "@/lib/native";
 import { selectBookmarks } from "@/lib/search";
 import { ACTION_BUTTON, FIELD, KEY, QUIET_BUTTON } from "@/lib/styles";
+import { useRemoval } from "@/lib/use-removal";
 import { useShortcuts } from "@/lib/use-shortcuts";
 
 /** Number of bookmarks that are added to the list at once. */
@@ -43,12 +49,6 @@ const PAGE_SIZE = 200;
 type Form =
   | { kind: "bookmark"; bookmark?: Bookmark }
   | { kind: "folder"; folder?: Folder }
-  | {
-      kind: "removal";
-      title: string;
-      text: string;
-      onConfirm: () => Promise<void>;
-    }
   | { kind: "shortcuts" };
 
 /** Properties of the bookmark manager. */
@@ -75,17 +75,30 @@ export function Manager({
   const [notice, setNotice] = useState("");
   const [limit, setLimit] = useState(PAGE_SIZE);
 
+  const [isTreeOpen, setIsTreeOpen] = useState(false);
+  const removal = useRemoval();
+
+  /** Returns a folder, or its parent if the folder is being deleted. */
+  const visibleFolder = (id: string | null): string | null =>
+    id !== null && removal.hidden.includes(id)
+      ? (contents.folders.find((item) => item.id === id)?.parentId ?? null)
+      : id;
+
   const query = useDeferredValue(search).trim();
-  const folders = contents.folders.toSorted((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+  const folders = contents.folders
+    .filter(({ id }) => !removal.hidden.includes(id))
+    .map((item) => ({ ...item, parentId: visibleFolder(item.parentId) }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const allBookmarks = contents.bookmarks
+    .filter(({ id }) => !removal.hidden.includes(id))
+    .map((item) => ({ ...item, folderId: visibleFolder(item.folderId) }));
   const folder = folders.find(({ id }) => id === selected);
   const section =
     folder || selected === "all" || selected === "none" ? selected : "all";
-  const bookmarks = selectBookmarks(contents.bookmarks, section, query);
+  const bookmarks = selectBookmarks(allBookmarks, section, query);
 
   const counts = new Map<string | null, number>();
-  for (const { folderId } of contents.bookmarks) {
+  for (const { folderId } of allBookmarks) {
     counts.set(folderId, (counts.get(folderId) ?? 0) + 1);
   }
 
@@ -98,12 +111,14 @@ export function Manager({
     setSearch("");
     setNotice("");
     setLimit(PAGE_SIZE);
+    setIsTreeOpen(false);
   };
 
   const saveBookmark = async (
     bookmark: Bookmark | undefined,
     values: BookmarkValues,
   ) => {
+    await removal.finish();
     await changeContents(
       bookmark
         ? { kind: "editBookmark", id: bookmark.id, ...values }
@@ -116,6 +131,7 @@ export function Manager({
     edited: Folder | undefined,
     values: FolderValues,
   ) => {
+    await removal.finish();
     const id = await changeContents(
       edited
         ? { kind: "editFolder", id: edited.id, ...values }
@@ -127,37 +143,50 @@ export function Manager({
     }
   };
 
-  const removeBookmark = ({ id }: Bookmark) => {
-    const moveFocus = focusAfterRemoval(id);
-    setForm({
-      kind: "removal",
-      title: texts.deleteBookmark,
-      text: texts.deleteBookmarkHint,
-      onConfirm: async () => {
-        await changeContents({ kind: "deleteBookmark", id });
+  /** Deletes an item after the time during which the user can return it. */
+  const remove = (
+    change: Extract<Change, { kind: "deleteBookmark" | "deleteFolder" }>,
+    onUndo: () => void,
+  ) => {
+    removal.start({
+      id: change.id,
+      onUndo: () => {
+        void holdChange(null);
+        onUndo();
+      },
+      onCommit: async () => {
+        try {
+          await changeContents(change);
+        } catch (error) {
+          setNotice(errorText(texts, String(error)));
+        }
         await onChange();
-        setTimeout(moveFocus);
       },
     });
+    void holdChange(change);
+  };
+
+  const removeBookmark = ({ id }: Bookmark) => {
+    const moveFocus = focusAfterRemoval(id);
+    remove({ kind: "deleteBookmark", id }, () =>
+      setTimeout(() => focusBookmark(id)),
+    );
+    setTimeout(moveFocus);
   };
 
   const removeFolder = ({ id, parentId }: Folder) => {
-    setForm({
-      kind: "removal",
-      title: texts.deleteFolder,
-      text: texts.deleteFolderHint,
-      onConfirm: async () => {
-        await changeContents({ kind: "deleteFolder", id });
-        await onChange();
-        const next = parentId ?? "all";
-        select(next);
-        setTimeout(() => focusSection(next));
-      },
+    const next = parentId ?? "all";
+    remove({ kind: "deleteFolder", id }, () => {
+      select(id);
+      setTimeout(() => focusSection(id));
     });
+    select(next);
+    setTimeout(() => focusSection(next));
   };
 
   const drop = async ({ kind, id }: DroppedItem, folderId: string | null) => {
     setNotice("");
+    await removal.finish();
     const bookmark = contents.bookmarks.find((item) => item.id === id);
     const moved = folders.find((item) => item.id === id);
     try {
@@ -208,11 +237,26 @@ export function Manager({
         (edited) => setForm({ kind: "folder", folder: edited }),
       ),
     onRemove: () => withFocused(removeBookmark, removeFolder),
+    onUndo: removal.undo,
+    onShowSections: () => {
+      setIsTreeOpen(true);
+      setTimeout(focusSections);
+    },
+    onToggleAccount: () => void runAction("account"),
+    onUpdate: () => void runAction("update"),
+    onOpenWebsite: () => void runAction("website"),
+    onEscape: () => {
+      if (search) {
+        setSearch("");
+      } else {
+        void runAction("hide");
+      }
+    },
     onShowHelp: () => setForm({ kind: "shortcuts" }),
   });
 
   const isEmpty = bookmarks.length === 0;
-  const isLibraryEmpty = contents.bookmarks.length === 0;
+  const isLibraryEmpty = allBookmarks.length === 0;
 
   const accountBadge = state.isWaiting ? texts.waitingBadge : texts.syncedBadge;
 
@@ -224,136 +268,201 @@ export function Manager({
       className={ACTION_BUTTON}
     >
       <Icon name="add" />
-      {texts.addBookmark}
+      {texts.add}
+      <kbd
+        aria-hidden="true"
+        className="font-sans text-xs font-normal opacity-70"
+      >
+        ⌘N
+      </kbd>
     </button>
   );
 
-  return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-line bg-hover/40">
-        <nav
-          aria-label={texts.folders}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-3"
+  const tree = (
+    <>
+      <div className="flex flex-col gap-px">
+        <SectionButton
+          section="all"
+          icon="all"
+          label={texts.all}
+          count={allBookmarks.length}
+          isCurrent={!query && section === "all"}
+          onSelect={() => select("all")}
+        />
+        <SectionButton
+          section="none"
+          icon="bookmark"
+          label={texts.noFolder}
+          count={counts.get(null)}
+          isCurrent={!query && section === "none"}
+          onSelect={() => select("none")}
+          onDropItem={(item) => void drop(item, null)}
+        />
+      </div>
+      <div className="mt-4 mb-1 flex items-center justify-between pl-2">
+        <h2 className="text-xs font-semibold text-muted">{texts.folders}</h2>
+        <IconButton
+          icon="add"
+          label={folder ? texts.subfolder : texts.newFolder}
+          onClick={() => setForm({ kind: "folder" })}
+        />
+      </div>
+      <FolderTree
+        folders={folders}
+        counts={counts}
+        section={query ? "" : section}
+        onSelect={select}
+        onDropItem={(item, folderId) => void drop(item, folderId)}
+      />
+      {folders.length === 0 && (
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => setForm({ kind: "folder" })}
+          className={`self-start ${QUIET_BUTTON}`}
         >
-          <div className="flex flex-col gap-px">
-            <SectionButton
-              section="all"
-              icon="all"
-              label={texts.all}
-              count={contents.bookmarks.length}
-              isCurrent={!query && section === "all"}
-              onSelect={() => select("all")}
-            />
-            <SectionButton
-              section="none"
-              icon="bookmark"
-              label={texts.noFolder}
-              count={counts.get(null)}
-              isCurrent={!query && section === "none"}
-              onSelect={() => select("none")}
-              onDropItem={(item) => void drop(item, null)}
-            />
-          </div>
-          <div className="mt-4 mb-1 flex items-center justify-between pl-2">
-            <h2 className="text-xs font-semibold text-muted">
-              {texts.folders}
-            </h2>
-            <IconButton
-              icon="add"
-              label={folder ? texts.subfolder : texts.newFolder}
-              onClick={() => setForm({ kind: "folder" })}
-            />
-          </div>
-          <FolderTree
-            folders={folders}
-            counts={counts}
-            section={query ? "" : section}
-            onSelect={select}
-            onDropItem={(item, folderId) => void drop(item, folderId)}
+          {texts.newFolder}
+        </button>
+      )}
+    </>
+  );
+
+  const tools = (
+    <>
+      <button
+        tabIndex={0}
+        type="button"
+        aria-keyshortcuts="?"
+        onClick={() => setForm({ kind: "shortcuts" })}
+        className={QUIET_BUTTON}
+      >
+        <Icon name="keyboard" />
+        <span className="truncate">{texts.shortcuts}</span>
+        <kbd className={`ml-auto ${KEY}`}>?</kbd>
+      </button>
+      <button
+        tabIndex={0}
+        type="button"
+        aria-keyshortcuts="Meta+,"
+        onClick={onOpenSettings}
+        className={QUIET_BUTTON}
+      >
+        <Icon name="settings" />
+        {texts.settings}
+        <kbd className={`ml-auto ${KEY}`}>⌘,</kbd>
+      </button>
+      <p className="truncate px-2.5 pt-1.5 pb-1 text-xs text-muted">
+        {state.isSignedIn ? accountBadge : texts.localBadge}
+      </p>
+    </>
+  );
+
+  return (
+    <div className="flex h-screen flex-col">
+      <header data-tauri-drag-region className="window-header gap-2">
+        <span
+          data-tauri-drag-region
+          className="window-name shrink-0 pr-2 lg:w-[calc(var(--sidebar-width)-var(--window-name-inset)+0.5rem)]"
+        >
+          Vada
+        </span>
+        <div className="relative min-w-0 flex-1 lg:max-w-xl">
+          <Icon
+            name="search"
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
           />
-          {folders.length === 0 && (
+          <input
+            type="search"
+            data-search
+            aria-keyshortcuts="/"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setLimit(PAGE_SIZE);
+            }}
+            placeholder={texts.search}
+            aria-label={texts.search}
+            maxLength={200}
+            className={`peer h-8! pl-9 ${FIELD}`}
+          />
+          <kbd
+            aria-hidden="true"
+            className={`pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden ${KEY}`}
+          >
+            /
+          </kbd>
+        </div>
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => setForm({ kind: "bookmark" })}
+          className={`h-8! ${ACTION_BUTTON}`}
+        >
+          <Icon name="add" />
+          {texts.add}
+        </button>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-sidebar shrink-0 flex-col border-r border-line lg:flex">
+          <nav
+            aria-label={texts.folders}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-1"
+          >
+            {tree}
+          </nav>
+          <div className="flex flex-col border-t border-line p-2">{tools}</div>
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto px-1 pt-1 pb-4">
+          {state.hasUpdate && (
+            <p className="mx-3 mb-2 flex items-center gap-2 rounded-control bg-hover py-1 pr-1 pl-3">
+              <span className="min-w-0 flex-1 truncate">
+                {texts.updateAvailable}
+              </span>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => void runAction("update")}
+                className={`font-semibold text-foreground ${QUIET_BUTTON}`}
+              >
+                {texts.update}
+                <kbd className={KEY}>⌘U</kbd>
+              </button>
+            </p>
+          )}
+          <div className="px-3 lg:hidden">
             <button
               tabIndex={0}
               type="button"
-              onClick={() => setForm({ kind: "folder" })}
-              className={`self-start ${QUIET_BUTTON}`}
+              aria-expanded={isTreeOpen}
+              onClick={() => setIsTreeOpen(!isTreeOpen)}
+              className="flex h-control w-full items-center gap-2 rounded-control border border-line px-3 outline-none focus-visible:ring-3 focus-visible:ring-foreground/30"
             >
-              {texts.newFolder}
+              <Icon name="folder" className="text-mark" />
+              <span className="truncate font-semibold">{heading}</span>
+              <Icon
+                name="chevron"
+                className={`ml-auto text-muted ${isTreeOpen ? "-rotate-90" : "rotate-90"}`}
+              />
             </button>
-          )}
-        </nav>
-        <div className="flex flex-col border-t border-line p-2">
-          <button
-            tabIndex={0}
-            type="button"
-            aria-keyshortcuts="?"
-            onClick={() => setForm({ kind: "shortcuts" })}
-            className={QUIET_BUTTON}
-          >
-            <Icon name="keyboard" />
-            <span className="truncate">{texts.shortcuts}</span>
-            <kbd className={`ml-auto ${KEY}`}>?</kbd>
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            aria-keyshortcuts="Meta+,"
-            onClick={onOpenSettings}
-            className={QUIET_BUTTON}
-          >
-            <Icon name="settings" />
-            {texts.settings}
-            <kbd className={`ml-auto ${KEY}`}>⌘ ,</kbd>
-          </button>
-          <p className="truncate px-2.5 pt-1.5 pb-1 text-xs text-muted">
-            {state.isSignedIn ? accountBadge : texts.localBadge}
-          </p>
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-background px-5">
-          <div className="relative min-w-0 flex-1">
-            <Icon
-              name="search"
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
-            />
-            <input
-              type="search"
-              data-search
-              aria-keyshortcuts="/"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setLimit(PAGE_SIZE);
-              }}
-              placeholder={texts.search}
-              aria-label={texts.search}
-              maxLength={200}
-              className={`peer pl-9 ${FIELD}`}
-            />
-            <kbd
-              aria-hidden="true"
-              className={`pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 text-muted peer-placeholder-shown:block peer-focus:hidden ${KEY}`}
-            >
-              /
-            </kbd>
+            {isTreeOpen && (
+              <nav
+                aria-label={texts.folders}
+                className="mt-2 flex flex-col rounded-control border border-line bg-hover/40 p-2"
+              >
+                {tree}
+                <div className="mt-3 flex flex-col border-t border-line pt-2">
+                  {tools}
+                </div>
+              </nav>
+            )}
           </div>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={() => setForm({ kind: "bookmark" })}
-            className={ACTION_BUTTON}
-          >
-            <Icon name="add" />
-            {texts.add}
-          </button>
-        </header>
-
-        <main className="flex w-full max-w-5xl flex-1 flex-col px-2 py-3">
           {!query && (folder || !isLibraryEmpty) && (
-            <div className="flex h-10 shrink-0 items-center px-3">
-              <h1 className="min-w-0 truncate text-lg font-semibold">
+            <div
+              className={`h-10 shrink-0 items-center px-3 ${folder ? "flex" : "hidden lg:flex"}`}
+            >
+              <h1 className="min-w-0 truncate max-lg:sr-only text-lg font-semibold">
                 {heading}
               </h1>
               {folder && (
@@ -374,7 +483,7 @@ export function Manager({
           )}
 
           {notice && (
-            <p role="status" className="mx-3 my-2 text-danger">
+            <p role="alert" className="mx-3 my-2 text-danger">
               {notice}
             </p>
           )}
@@ -401,8 +510,7 @@ export function Manager({
           {isEmpty && query && (
             <EmptyState
               picture={<Icon name="search" className="size-8" />}
-              title={texts.notFound}
-              text={texts.notFoundHint}
+              text={texts.notFound}
             >
               <button
                 tabIndex={0}
@@ -417,10 +525,9 @@ export function Manager({
           {isLibraryEmpty && !query && !folder && (
             <EmptyState
               picture={<Waves className="size-20" />}
-              title={texts.emptyTitle}
               text={texts.emptyHint}
             >
-              <kbd className="rounded-lg border border-line bg-white px-3 py-1.5 font-sans text-base font-semibold">
+              <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans text-base font-semibold">
                 {state.shortcut}
               </kbd>
               {addButton}
@@ -429,8 +536,7 @@ export function Manager({
           {isEmpty && !query && (folder || !isLibraryEmpty) && (
             <EmptyState
               picture={<Icon name="folder" className="size-8" />}
-              title={texts.emptyFolder}
-              text={texts.emptyFolderHint}
+              text={texts.emptyFolder}
             >
               {addButton}
             </EmptyState>
@@ -449,6 +555,7 @@ export function Manager({
         </main>
       </div>
 
+      {removal.canUndo && <UndoNotice texts={texts} onUndo={removal.undo} />}
       {form?.kind === "bookmark" && (
         <BookmarkDialog
           texts={texts}
@@ -456,15 +563,6 @@ export function Manager({
           bookmark={form.bookmark}
           folderId={folder?.id ?? null}
           onSave={(values) => saveBookmark(form.bookmark, values)}
-          onClose={() => setForm(null)}
-        />
-      )}
-      {form?.kind === "removal" && (
-        <ConfirmDialog
-          title={form.title}
-          text={form.text}
-          texts={texts}
-          onConfirm={form.onConfirm}
           onClose={() => setForm(null)}
         />
       )}

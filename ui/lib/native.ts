@@ -44,7 +44,7 @@ export interface State {
 }
 
 /** Change of the bookmarks. */
-type Change =
+export type Change =
   | ({ kind: "addBookmark" } & Omit<Bookmark, "id" | "createdAt">)
   | ({ kind: "editBookmark" } & Omit<Bookmark, "createdAt">)
   | { kind: "deleteBookmark"; id: string }
@@ -53,7 +53,7 @@ type Change =
   | { kind: "deleteFolder"; id: string };
 
 /** Action of the settings. */
-type Action = "account" | "website" | "update";
+type Action = "account" | "hide" | "update" | "website";
 
 /** Returns the state of the app. */
 export function getState(): Promise<State> {
@@ -68,6 +68,16 @@ export function getContents(): Promise<Contents> {
 /** Applies a change and returns the identifier of a new folder. Throws the code of an error. */
 export function changeContents(change: Change): Promise<string | null> {
   return invoke("change_contents", { change });
+}
+
+/** Keeps a deletion that the app applies if it quits first. Without a change the app forgets it. */
+export function holdChange(change: Change | null): Promise<void> {
+  return invoke("hold_change", { change });
+}
+
+/** Deletes the bookmarks from this computer and signs the user out. */
+export function deleteData(): Promise<void> {
+  return invoke("delete_data");
 }
 
 /** Opens a bookmark in the default browser. */

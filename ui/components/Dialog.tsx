@@ -9,6 +9,7 @@ import {
   useEffect,
   useRef,
 } from "react";
+import { isCommand } from "@/lib/keys";
 import { errorText, type Texts } from "@/lib/messages";
 import { ACTION_BUTTON, DANGER_BUTTON, QUIET_BUTTON } from "@/lib/styles";
 
@@ -60,10 +61,16 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       aria-label={title}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-background p-5 text-sm text-foreground shadow-xl backdrop:bg-foreground/30 sm:p-6"
+      className="m-auto w-[calc(100%-2rem)] max-w-dialog rounded-panel bg-background p-5 text-sm text-foreground shadow-xl backdrop:bg-foreground/30 sm:p-6"
     >
       <form
         className="flex flex-col gap-4"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && isCommand(event)) {
+            event.preventDefault();
+            event.currentTarget.requestSubmit();
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);

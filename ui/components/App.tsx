@@ -1,8 +1,10 @@
 /**
  * @see https://v2.tauri.app/develop/calling-frontend/
  * @see https://react.dev/reference/react/useEffectEvent
+ * @see https://v2.tauri.app/reference/javascript/api/namespacewindow/#isfullscreen
  */
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Manager } from "@/components/Manager";
 import { SettingsDialog } from "@/components/SettingsDialog";
@@ -60,6 +62,35 @@ export function App({ initialState, initialContents }: AppProps) {
       for (const listener of listeners) {
         void listener.then((stop) => stop());
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const { dataset } = document.documentElement;
+    const showFocus = () => {
+      if (document.hasFocus()) {
+        delete dataset.window;
+      } else {
+        dataset.window = "inactive";
+      }
+    };
+    const showSize = async () => {
+      if (await getCurrentWindow().isFullscreen()) {
+        dataset.fullscreen = "";
+      } else {
+        delete dataset.fullscreen;
+      }
+    };
+    const resize = () => void showSize();
+    showFocus();
+    resize();
+    window.addEventListener("focus", showFocus);
+    window.addEventListener("blur", showFocus);
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("focus", showFocus);
+      window.removeEventListener("blur", showFocus);
+      window.removeEventListener("resize", resize);
     };
   }, []);
 

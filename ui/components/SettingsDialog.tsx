@@ -3,8 +3,10 @@
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
  */
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import type { Texts } from "@/lib/messages";
 import {
+  deleteData,
   runAction,
   setLaunchAtLogin,
   setShortcut,
@@ -13,7 +15,7 @@ import {
 import { ACTION_BUTTON, QUIET_BUTTON } from "@/lib/styles";
 
 /** Styles of a button in a section of the settings. */
-const BORDERED_BUTTON = `border border-line bg-white text-foreground ${QUIET_BUTTON}`;
+const BORDERED_BUTTON = `border border-line bg-surface text-foreground ${QUIET_BUTTON}`;
 
 /** Codes of the modifier keys. */
 const MODIFIER_CODE = /^(Control|Alt|Shift|Meta)(Left|Right)$/;
@@ -37,6 +39,7 @@ export function SettingsDialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -97,7 +100,7 @@ export function SettingsDialog({
       }}
       onKeyDown={record}
       aria-label={texts.settings}
-      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-background p-6 text-sm text-foreground shadow-xl backdrop:bg-foreground/30"
+      className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-dialog-wide rounded-panel bg-background p-6 text-sm text-foreground shadow-xl backdrop:bg-foreground/30"
     >
       <h2 className="text-lg font-semibold">{texts.settings}</h2>
       <div className="mt-4 mb-6 flex flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0">
@@ -128,7 +131,7 @@ export function SettingsDialog({
         <section className="flex flex-col gap-2">
           <h3 className="font-semibold">{texts.shortcut}</h3>
           <div className="flex items-center gap-2">
-            <kbd className="rounded-lg border border-line bg-white px-3 py-1.5 font-sans font-semibold">
+            <kbd className="rounded-control border border-line bg-surface px-3 py-1.5 font-sans font-semibold">
               {isRecording ? texts.pressShortcut : state.shortcut}
             </kbd>
             <button
@@ -154,10 +157,23 @@ export function SettingsDialog({
               const { checked } = event.target;
               void change(() => setLaunchAtLogin(checked));
             }}
-            className="size-4 accent-danger"
+            className="size-4 accent-foreground"
           />
           {texts.launchAtLogin}
         </label>
+        <section className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 text-muted">
+            {state.hasUpdate ? texts.updateAvailable : `Vada ${state.version}`}
+          </span>
+          <button
+            type="button"
+            tabIndex={0}
+            onClick={() => void runAction("update")}
+            className={BORDERED_BUTTON}
+          >
+            {state.hasUpdate ? texts.update : texts.checkUpdates}
+          </button>
+        </section>
         {error && (
           <p role="alert" className="text-danger">
             {error}
@@ -173,18 +189,27 @@ export function SettingsDialog({
         >
           {texts.keys.done}
         </button>
-        <span className="ml-auto text-muted">Vada {state.version}</span>
-        {state.hasUpdate && (
-          <button
-            type="button"
-            tabIndex={0}
-            onClick={() => void runAction("update")}
-            className={BORDERED_BUTTON}
-          >
-            {texts.update}
-          </button>
-        )}
+        <button
+          type="button"
+          tabIndex={0}
+          onClick={() => setIsDeleting(true)}
+          className={`ml-auto text-danger ${QUIET_BUTTON}`}
+        >
+          {texts.deleteData}
+        </button>
       </div>
+      {isDeleting && (
+        <ConfirmDialog
+          title={texts.deleteDataTitle}
+          text={texts.deleteDataHint}
+          texts={texts}
+          onConfirm={async () => {
+            await deleteData();
+            await onChange();
+          }}
+          onClose={() => setIsDeleting(false)}
+        />
+      )}
     </dialog>
   );
 }

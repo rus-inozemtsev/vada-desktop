@@ -45,7 +45,7 @@ function FolderNode({ folder, ...tree }: FolderNodeProps) {
             aria-expanded={isOpen}
             aria-label={folder.name}
             onClick={() => setIsOpen(!isOpen)}
-            className="grid size-8 shrink-0 place-items-center rounded-lg text-muted outline-none hover:bg-line/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:ring-inset pointer-coarse:size-11"
+            className="grid size-8 shrink-0 place-items-center rounded-control text-muted outline-none hover:bg-line/40 hover:text-foreground focus-visible:ring-3 focus-visible:ring-foreground/30 focus-visible:ring-inset pointer-coarse:size-touch"
           >
             <Icon name="chevron" className={isOpen ? "rotate-90" : ""} />
           </button>

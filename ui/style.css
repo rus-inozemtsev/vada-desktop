@@ -2,6 +2,7 @@
  * @see https://tailwindcss.com/docs/theme
  */
 @import "tailwindcss";
+@import "./plotno.css";
 
 @font-face {
   font-family: "Commissioner";
@@ -10,16 +11,8 @@
   font-style: oblique 0deg 12deg;
 }
 
-@theme inline {
-  --color-background: var(--color-orange-50);
-  --color-foreground: var(--color-neutral-950);
-  --color-muted: var(--color-neutral-600);
-  --color-line: var(--color-orange-200);
-  --color-hover: var(--color-orange-100);
-  --color-danger: var(--color-red-700);
-  --text-xs: 0.8125rem;
-  --font-weight-medium: 450;
-  --font-sans: "Commissioner", ui-sans-serif, system-ui, sans-serif;
+:root[data-fullscreen] {
+  --window-name-inset: 16px;
 }
 
 @layer base {

@@ -1,6 +1,6 @@
 //! @see https://v2.tauri.app/plugin/autostart/
+//! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
-//! @see https://docs.rs/tauri/latest/tauri/struct.App.html#method.set_activation_policy
 //! @see https://ss64.com/mac/open.html
 
 mod account;
@@ -10,9 +10,11 @@ mod clipboard;
 mod config;
 mod error;
 mod http;
+mod installer;
 mod keyboard;
 mod keychain;
 mod library;
+mod menu;
 mod messages;
 mod shortcut;
 mod sync;
@@ -20,10 +22,15 @@ mod tray;
 mod updates;
 mod window;
 
-use std::{process::Command, sync::Mutex, thread};
+use std::{
+    process::{self, Command},
+    sync::Mutex,
+    thread,
+};
 
-use tauri::{ActivationPolicy, AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
+use tauri_plugin_window_state::StateFlags;
 
 use crate::{
     error::SaveError,
@@ -141,6 +148,11 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec![LOGIN_ARGUMENT]),
         ))
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             window::get_state,
             window::set_shortcut,
@@ -148,25 +160,32 @@ fn main() {
             window::run_action,
             window::get_contents,
             window::change_contents,
+            window::hold_change,
+            window::delete_data,
             window::open_bookmark
         ])
         .setup(|app| {
-            app.set_activation_policy(ActivationPolicy::Accessory);
             let app = app.handle();
+            if installer::move_to_applications(app, TEXTS.language) {
+                process::exit(0);
+            }
             library::open(app.path().app_data_dir()?.join(LIBRARY_FILE))
                 .map_err(|error| format!("{error:?}"))?;
             shortcut::start(app);
+            menu::create(app)?;
             tray::create(app)?;
             updates::watch(app);
             sync::start(app);
             if !std::env::args().any(|argument| argument == LOGIN_ARGUMENT) {
                 window::show(app);
+                installer::offer_removal(app, TEXTS.language);
             }
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| match event {
+            RunEvent::Exit => window::apply_held_change(),
             RunEvent::Reopen { .. } => window::show(app),
             RunEvent::ExitRequested {
                 api, code: None, ..

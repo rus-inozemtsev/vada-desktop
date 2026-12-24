@@ -2,9 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>LSUIElement</key>
-  <true/>
   <key>NSAppleEventsUsageDescription</key>
   <string>Vada reads the address and the title of the open tab to save it to your bookmarks.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>The app moves its own disk image to the Trash after the installation, if you agree.</string>
 </dict>
 </plist>

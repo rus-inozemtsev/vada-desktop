@@ -10,9 +10,7 @@ use tauri::{
     tray::TrayIconBuilder,
 };
 
-use crate::{
-    account, install_update, messages::TEXTS, save_page, shortcut, toggle_account, updates, window,
-};
+use crate::{install_update, messages::TEXTS, save_page, shortcut, updates, window};
 
 /// Identifier of the tray icon.
 const TRAY_ID: &str = "main";
@@ -23,12 +21,11 @@ const MESSAGE_DURATION: Duration = Duration::from_millis(1500);
 /// Menu items that change while the app is running.
 struct ChangingItems {
     save: MenuItem<Wry>,
-    account: MenuItem<Wry>,
     update: MenuItem<Wry>,
 }
 
 /// Creates a menu item with an action.
-fn create_item(
+pub fn create_item(
     app: &AppHandle,
     text: &str,
     action: fn(&AppHandle),
@@ -42,14 +39,11 @@ fn create_item(
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let items = ChangingItems {
         save: create_item(app, TEXTS.save_page, save_page)?,
-        account: create_item(app, TEXTS.sign_in, toggle_account)?,
         update: create_item(app, TEXTS.check_updates, install_update)?,
     };
     let menu = MenuBuilder::new(app)
         .item(&items.save)
-        .item(&create_item(app, TEXTS.open_bookmarks, window::show)?)
-        .separator()
-        .item(&items.account)
+        .item(&create_item(app, TEXTS.open, window::show)?)
         .item(&create_item(app, TEXTS.settings, window::show_settings)?)
         .item(&items.update)
         .separator()
@@ -68,25 +62,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 /// Updates the menu items that depend on the state of the app.
 pub fn refresh(app: &AppHandle) {
     let items = app.state::<ChangingItems>();
-    let account = if account::is_signed_in() {
-        TEXTS.sign_out
-    } else {
-        TEXTS.sign_in
-    };
     let update = if updates::is_available() {
         TEXTS.install_update
     } else {
         TEXTS.check_updates
     };
-    let result = items
-        .account
-        .set_text(account)
-        .and_then(|_| items.update.set_text(update))
-        .and_then(|_| {
-            items
-                .save
-                .set_accelerator(Some(shortcut::current(app).to_string()))
-        });
+    let result = items.update.set_text(update).and_then(|_| {
+        items
+            .save
+            .set_accelerator(Some(shortcut::current(app).to_string()))
+    });
     if let Err(error) = result {
         eprintln!("Failed to update the menu: {error}");
     }

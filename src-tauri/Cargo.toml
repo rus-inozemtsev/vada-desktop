@@ -1,6 +1,6 @@
 [package]
 name = "vada"
-version = "0.3.1"
+version = "0.4.0"
 description = "Bookmark manager that saves the open browser page with a global shortcut"
 edition = "2024"
 license = "Apache-2.0"
@@ -19,9 +19,15 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",
   "libc",
+  "NSAlert",
+  "NSApplication",
+  "NSButton",
+  "NSControl",
   "NSPasteboard",
   "NSPasteboardItem",
+  "NSResponder",
   "NSRunningApplication",
+  "NSView",
   "NSWorkspace",
 ] }
 objc2-application-services = { version = "0.3", default-features = false, features = ["std", "HIServices", "AXError", "AXUIElement", "libc"] }
@@ -31,11 +37,14 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
   "NSArray",
   "NSBundle",
   "NSData",
+  "NSError",
+  "NSFileManager",
   "NSLocale",
   "NSString",
   "NSURL",
 ] }
 getrandom = "0.4"
+plist = "1"
 security-framework = "3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -44,6 +53,7 @@ tauri = { version = "2", features = ["image-png", "tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
 ureq = { version = "3", features = ["json"] }
 url = "2"
 uuid = { version = "1", features = ["serde", "v4"] }

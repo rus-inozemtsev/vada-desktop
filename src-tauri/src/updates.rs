@@ -35,19 +35,14 @@ fn find(app: &AppHandle) -> Result<Option<Update>, SaveError> {
 ///
 /// - checks for a new version at launch and then at every interval
 /// - updates the menu and the window
-/// - opens the window when a new version appears
 pub fn watch(app: &AppHandle) {
     let app = app.clone();
     spawn(move || {
         loop {
-            let was_available = is_available();
             match find(&app) {
-                Ok(update) => {
+                Ok(_) => {
                     tray::refresh(&app);
                     window::refresh(&app);
-                    if update.is_some() && !was_available {
-                        window::show(&app);
-                    }
                 }
                 Err(error) => eprintln!("Failed to check for updates: {error:?}"),
             }

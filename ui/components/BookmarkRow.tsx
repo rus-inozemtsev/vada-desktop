@@ -45,11 +45,11 @@ export function BookmarkRow({
       onDragStart={(event) =>
         startDrag(event, { kind: "bookmark", id: bookmark.id })
       }
-      className="group relative flex items-center gap-3 rounded-lg px-3 py-2 focus-within:bg-hover/70 hover:bg-hover/70"
+      className="group relative flex items-center gap-3 rounded-control px-3 py-2 focus-within:bg-hover/70 hover:bg-hover/70"
     >
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-lg border border-line bg-white font-semibold text-danger uppercase"
+        className="grid size-9 shrink-0 place-items-center rounded-control border border-line bg-surface font-semibold text-mark uppercase"
       >
         {host[0]}
       </span>
@@ -63,7 +63,7 @@ export function BookmarkRow({
             void openBookmark(bookmark.id);
           }}
           draggable={false}
-          className="block truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-foreground/40 focus-visible:after:ring-inset"
+          className="block truncate font-medium outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:ring-3 focus-visible:after:ring-foreground/30 focus-visible:after:ring-inset"
         >
           {bookmark.title}
         </a>
