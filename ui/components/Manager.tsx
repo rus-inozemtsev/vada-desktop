@@ -5,7 +5,6 @@ import { AccountButton } from "@/components/AccountButton";
 import { AccountMenu } from "@/components/AccountMenu";
 import { ActionButton } from "@/components/ActionButton";
 import { BookmarkList } from "@/components/BookmarkList";
-import { BottomBar } from "@/components/BottomBar";
 import { BrowserButton } from "@/components/BrowserButton";
 import { EmptyState } from "@/components/EmptyState";
 import { Forms } from "@/components/Forms";
@@ -15,6 +14,7 @@ import { Keys } from "@/components/Keys";
 import { SearchField } from "@/components/SearchField";
 import { Sections } from "@/components/Sections";
 import { Shell } from "@/components/Shell";
+import { SidebarHeader } from "@/components/SidebarHeader";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { Toolbar } from "@/components/Toolbar";
 import { UndoNotice } from "@/components/UndoNotice";
@@ -71,31 +71,22 @@ export function Manager({ state, texts }: ManagerProps) {
     </ActionButton>
   );
 
-  const sections = (
-    <Sections {...FIRST_SCREEN} locale={state.language} texts={texts} />
-  );
-
-  const accountButton = (isCompact: boolean) => (
-    <AccountButton
-      user={state.isSignedIn ? state : null}
-      label={state.isSignedIn ? texts.account : texts.signedOut}
-      isCompact={isCompact}
-    />
-  );
-
   return (
     <>
       <Shell
-        heading={
+        windowHeader={
           <div data-tauri-drag-region className="window-header -mx-2">
-            <span data-tauri-drag-region className="window-name">
+            <span data-tauri-drag-region className="window-name compact:hidden">
               Vada
             </span>
           </div>
         }
+        heading={<SidebarHeader texts={texts} addKeys="⌘N" />}
         search={<SearchField label={texts.keys.search} />}
         sectionsLabel={texts.folders}
-        sections={sections}
+        sections={
+          <Sections {...FIRST_SCREEN} locale={state.language} texts={texts} />
+        }
         status={
           <span
             role="status"
@@ -104,32 +95,13 @@ export function Manager({ state, texts }: ManagerProps) {
             {state.isSignedIn ? texts.sync[state.sync] : texts.localBadge}
           </span>
         }
-        account={accountButton(false)}
-        header={
-          <div className="md:hidden">
-            <header
-              data-tauri-drag-region
-              className="window-header gap-2 border-b border-line"
-            >
-              <span data-tauri-drag-region className="window-name pr-2">
-                Vada
-              </span>
-              <SearchField label={texts.search} hasBorder />
-              {accountButton(true)}
-            </header>
-          </div>
-        }
-        toolbar={<Toolbar {...FIRST_SCREEN} texts={texts} />}
-        bottomBar={
-          <BottomBar
-            {...FIRST_SCREEN}
-            texts={{
-              bookmarks: texts.bookmarks,
-              folders: texts.folders,
-              add: texts.add,
-            }}
+        account={
+          <AccountButton
+            user={state.isSignedIn ? state : null}
+            label={state.isSignedIn ? texts.account : texts.signedOut}
           />
         }
+        toolbar={<Toolbar {...FIRST_SCREEN} texts={texts} />}
       >
         <BookmarkList
           {...FIRST_SCREEN}
