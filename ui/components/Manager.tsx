@@ -16,6 +16,7 @@ import { Sections } from "@/components/Sections";
 import { Shell } from "@/components/Shell";
 import { SidebarHeader } from "@/components/SidebarHeader";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
+import { StatusText } from "@/components/StatusText";
 import { Toolbar } from "@/components/Toolbar";
 import { UndoNotice } from "@/components/UndoNotice";
 import { Waves } from "@/components/Waves";
@@ -88,12 +89,9 @@ export function Manager({ state, texts }: ManagerProps) {
           <Sections {...FIRST_SCREEN} locale={state.language} texts={texts} />
         }
         status={
-          <span
-            role="status"
-            className={isWaiting ? "text-danger" : "text-muted"}
-          >
+          <StatusText hasFailed={isWaiting}>
             {state.isSignedIn ? texts.sync[state.sync] : texts.localBadge}
-          </span>
+          </StatusText>
         }
         account={
           <AccountButton
