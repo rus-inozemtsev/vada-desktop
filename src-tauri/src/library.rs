@@ -22,6 +22,9 @@ const MAX_NAME_LENGTH: usize = 200;
 /// Longest title of a bookmark, in characters.
 pub const MAX_TITLE_LENGTH: usize = 1000;
 
+/// Largest number of replaced versions of an item.
+const MAX_SENT: usize = 20;
+
 /// Longest address of a bookmark, in bytes.
 const MAX_URL_LENGTH: usize = 8192;
 
@@ -53,6 +56,91 @@ pub struct Contents {
     pub bookmarks: Vec<Bookmark>,
 }
 
+/// Folder or bookmark that has an identifier.
+trait Item: Clone + PartialEq {
+    /// Returns the identifier.
+    fn id(&self) -> Uuid;
+}
+
+impl Item for Folder {
+    fn id(&self) -> Uuid {
+        self.id
+    }
+}
+
+impl Item for Bookmark {
+    fn id(&self) -> Uuid {
+        self.id
+    }
+}
+
+/// What this computer knows about an item that it has changed or deleted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Origin<T> {
+    pub id: Uuid,
+    /// Item after the last exchange, or nothing for an item that was added on this computer.
+    pub base: Option<T>,
+    /// Versions that this computer has replaced since then.
+    pub sent: Vec<T>,
+    /// Identifier of a separate item for the version of this computer.
+    pub copy_id: Uuid,
+}
+
+impl<T> Origin<T> {
+    /// Describes an item that was not changed before.
+    fn new(id: Uuid, base: Option<T>) -> Self {
+        Self {
+            id,
+            base,
+            sent: Vec::new(),
+            copy_id: Uuid::new_v4(),
+        }
+    }
+}
+
+/// Adds the previous versions of the changed items of one kind to their origins.
+///
+/// - keeps the version of the last exchange when an item changes for the first time
+/// - then keeps each version that a change replaces
+fn add_versions<T: Item>(
+    origins: &mut HashMap<Uuid, Origin<T>>,
+    before: &[T],
+    after: &[T],
+    previously_pending: &HashSet<Uuid>,
+    changed: &HashSet<Uuid>,
+) {
+    let current: HashMap<Uuid, &T> = after.iter().map(|item| (item.id(), item)).collect();
+    let known: HashSet<Uuid> = before.iter().map(Item::id).collect();
+    for item in before {
+        let id = item.id();
+        let is_replaced = current.get(&id) != Some(&item);
+        if previously_pending.contains(&id) {
+            if let Some(origin) = origins.get_mut(&id).filter(|_| is_replaced) {
+                origin.sent.push(item.clone());
+                if origin.sent.len() > MAX_SENT {
+                    origin.sent.remove(0);
+                }
+            }
+        } else if is_replaced || changed.contains(&id) {
+            origins.insert(id, Origin::new(id, Some(item.clone())));
+        }
+    }
+    for id in current.into_keys() {
+        if changed.contains(&id) && !known.contains(&id) && !previously_pending.contains(&id) {
+            origins.insert(id, Origin::new(id, None));
+        }
+    }
+}
+
+/// Describes the items of one kind as added on this computer.
+fn describe_added<T: Item>(items: &[T]) -> HashMap<Uuid, Origin<T>> {
+    items
+        .iter()
+        .map(|item| (item.id(), Origin::new(item.id(), None)))
+        .collect()
+}
+
 /// Changes that the service has not received.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -61,6 +149,8 @@ pub struct Changes {
     pub bookmarks: Vec<Bookmark>,
     pub deleted_folders: HashSet<Uuid>,
     pub deleted_bookmarks: HashSet<Uuid>,
+    pub folder_origins: Vec<Origin<Folder>>,
+    pub bookmark_origins: Vec<Origin<Bookmark>>,
 }
 
 /// Contents of the file with the bookmarks.
@@ -73,6 +163,9 @@ struct Data {
     changed: HashSet<Uuid>,
     deleted_folders: HashSet<Uuid>,
     deleted_bookmarks: HashSet<Uuid>,
+    /// Origins of the changed and deleted items by their identifiers.
+    folder_origins: HashMap<Uuid, Origin<Folder>>,
+    bookmark_origins: HashMap<Uuid, Origin<Bookmark>>,
     /// Identifier of the user with whose account the data was exchanged.
     user_id: Option<String>,
 }
@@ -229,6 +322,35 @@ impl Library {
         Ok(())
     }
 
+    /// Saves a change of the user together with the previous versions of the changed items.
+    fn change(&mut self, mut data: Data) -> Result<(), SaveError> {
+        let previous = &self.data;
+        let pending = [
+            &previous.changed,
+            &previous.deleted_folders,
+            &previous.deleted_bookmarks,
+        ]
+        .into_iter()
+        .flatten()
+        .copied()
+        .collect();
+        add_versions(
+            &mut data.folder_origins,
+            &previous.contents.folders,
+            &data.contents.folders,
+            &pending,
+            &data.changed,
+        );
+        add_versions(
+            &mut data.bookmark_origins,
+            &previous.contents.bookmarks,
+            &data.contents.bookmarks,
+            &pending,
+            &data.changed,
+        );
+        self.commit(data)
+    }
+
     /// Returns all folders and bookmarks.
     pub fn contents(&self) -> &Contents {
         &self.data.contents
@@ -270,7 +392,7 @@ impl Library {
             created_at: now(),
         });
         data.changed.insert(id);
-        self.commit(data)?;
+        self.change(data)?;
         Ok(Saved::Added)
     }
 
@@ -286,10 +408,10 @@ impl Library {
         self.data.check_folder(folder_id)?;
         let mut data = self.data.clone();
         let bookmarks = &mut data.contents.bookmarks;
-        if bookmarks
+        let is_kept = bookmarks
             .iter()
-            .any(|item| item.url == url && item.id != id)
-        {
+            .any(|item| item.id == id && item.url == url);
+        if !is_kept && bookmarks.iter().any(|item| item.url == url) {
             return Err(ChangeError::BookmarkExists);
         }
         let bookmark = bookmarks
@@ -301,7 +423,7 @@ impl Library {
         bookmark.url = url;
         bookmark.folder_id = folder_id;
         data.changed.insert(id);
-        Ok(self.commit(data)?)
+        Ok(self.change(data)?)
     }
 
     /// Deletes a bookmark.
@@ -310,7 +432,7 @@ impl Library {
         data.contents.bookmarks.retain(|item| item.id != id);
         data.changed.remove(&id);
         data.deleted_bookmarks.insert(id);
-        Ok(self.commit(data)?)
+        Ok(self.change(data)?)
     }
 
     /// Adds a folder and returns its identifier.
@@ -328,7 +450,7 @@ impl Library {
             name,
         });
         data.changed.insert(id);
-        self.commit(data)?;
+        self.change(data)?;
         Ok(id)
     }
 
@@ -354,7 +476,7 @@ impl Library {
         folder.name = name;
         folder.parent_id = parent_id;
         data.changed.insert(id);
-        Ok(self.commit(data)?)
+        Ok(self.change(data)?)
     }
 
     /// Deletes a folder and moves its contents one level up.
@@ -381,7 +503,7 @@ impl Library {
         }
         data.changed.remove(&id);
         data.deleted_folders.insert(id);
-        Ok(self.commit(data)?)
+        Ok(self.change(data)?)
     }
 
     /// Deletes everything from this computer without a change in the account.
@@ -407,6 +529,8 @@ impl Library {
                     .retain(|item| changed.contains(&item.id));
                 data.deleted_folders.clear();
                 data.deleted_bookmarks.clear();
+                data.folder_origins = describe_added(&data.contents.folders);
+                data.bookmark_origins = describe_added(&data.contents.bookmarks);
             }
             data.user_id = Some(user_id.into());
             self.commit(data)?;
@@ -416,6 +540,8 @@ impl Library {
             changed,
             deleted_folders,
             deleted_bookmarks,
+            folder_origins,
+            bookmark_origins,
             ..
         } = &self.data;
         let changes = Changes {
@@ -433,6 +559,8 @@ impl Library {
                 .collect(),
             deleted_folders: deleted_folders.clone(),
             deleted_bookmarks: deleted_bookmarks.clone(),
+            folder_origins: folder_origins.values().cloned().collect(),
+            bookmark_origins: bookmark_origins.values().cloned().collect(),
         };
         Ok((changes, self.revision))
     }
@@ -545,6 +673,48 @@ mod tests {
         let answer = library.contents().clone();
         assert!(library.accept(answer, revision).unwrap());
         assert!(!library.has_changes());
+    }
+
+    #[test]
+    fn keeps_previous_versions_until_the_answer() {
+        let mut library = create();
+        let url = "https://a.test";
+        library.add_bookmark(url, "Old", None).unwrap();
+        let (changes, revision) = library.changes_for("ann").unwrap();
+        assert_eq!(changes.bookmark_origins[0].base, None);
+        let answer = library.contents().clone();
+        let base = answer.bookmarks[0].clone();
+        library.accept(answer, revision).unwrap();
+        library.edit_bookmark(base.id, url, "First", None).unwrap();
+        let first = library.contents().bookmarks[0].clone();
+        library.edit_bookmark(base.id, url, "Second", None).unwrap();
+        let second = library.contents().bookmarks[0].clone();
+        library.delete_bookmark(base.id).unwrap();
+        let mut copy = Library::load(library.path.clone()).unwrap();
+        let (changes, _) = copy.changes_for("ann").unwrap();
+        assert_eq!(changes.bookmark_origins.len(), 1);
+        assert_eq!(changes.bookmark_origins[0].base, Some(base));
+        assert_eq!(changes.bookmark_origins[0].sent, [first, second]);
+        assert!(changes.folder_origins.is_empty());
+    }
+
+    #[test]
+    fn edits_one_of_two_bookmarks_with_the_same_address() {
+        let mut library = create();
+        library.add_bookmark("https://a.test", "Old", None).unwrap();
+        let (_, revision) = library.changes_for("ann").unwrap();
+        let mut answer = library.contents().clone();
+        let id = Uuid::new_v4();
+        let copy = Bookmark {
+            id,
+            ..answer.bookmarks[0].clone()
+        };
+        answer.bookmarks.push(copy);
+        library.accept(answer, revision).unwrap();
+        library
+            .edit_bookmark(id, "https://a.test", "New", None)
+            .unwrap();
+        assert_eq!(library.contents().bookmarks[1].title, "New");
     }
 
     #[test]
