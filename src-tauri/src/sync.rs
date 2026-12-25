@@ -20,7 +20,7 @@ use crate::{
     account::{self, ACCOUNT},
     config::VADA_URL,
     error::SaveError,
-    library::{self, Changes, Contents},
+    library::{self, Answer, Changes},
     profile, tray, window,
 };
 
@@ -106,13 +106,13 @@ pub fn start(app: &AppHandle) {
 }
 
 /// Sends the changes to the service and returns the status with the answer.
-fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Contents>), SaveError> {
+fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Answer>), SaveError> {
     let mut answer = CLIENT
         .post(format!("{VADA_URL}/api/sync"))
         .header("authorization", format!("Bearer {token}"))
         .send_json(changes)?;
     let status = answer.status().as_u16();
-    let contents = (status == 200)
+    let body = (status == 200)
         .then(|| {
             answer
                 .body_mut()
@@ -121,14 +121,14 @@ fn send(token: &str, changes: &Changes) -> Result<(u16, Option<Contents>), SaveE
                 .read_json()
         })
         .transpose()?;
-    Ok((status, contents))
+    Ok((status, body))
 }
 
 /// Makes the bookmarks on this computer and in the account the same.
 ///
 /// - sends the changes of this computer
 /// - repeats the request with a new access token if the service rejects the current one
-/// - replaces the local data with the answer
+/// - applies the answer to the local data
 /// - starts again if the local data has changed during the request
 fn exchange() -> Result<(), SaveError> {
     let mut is_token_new = false;
@@ -138,8 +138,8 @@ fn exchange() -> Result<(), SaveError> {
         profile::update(&user_id, &token)?;
         let (changes, revision) = library::lock().changes_for(&user_id)?;
         match send(&token, &changes)? {
-            (200, Some(contents)) => {
-                if library::lock().accept(contents, revision)? {
+            (200, Some(answer)) => {
+                if library::lock().accept(answer, revision)? {
                     return profile::mark_synced(&user_id);
                 }
             }

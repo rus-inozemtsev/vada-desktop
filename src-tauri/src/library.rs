@@ -4,7 +4,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    fs, io, mem,
+    fs, io,
     path::PathBuf,
     sync::{Mutex, MutexGuard, OnceLock, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
@@ -159,12 +159,30 @@ fn describe_added<T: Item>(items: &[T]) -> HashMap<Uuid, Origin<T>> {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Changes {
+    /// Revision of the library of the service if the bookmarks on this computer are its exact copy.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
     pub folders: Vec<Folder>,
     pub bookmarks: Vec<Bookmark>,
     pub deleted_folders: HashSet<Uuid>,
     pub deleted_bookmarks: HashSet<Uuid>,
     pub folder_origins: Vec<Origin<Folder>>,
     pub bookmark_origins: Vec<Origin<Bookmark>>,
+}
+
+/// Answer of the service to the changes.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    /// Revision of the library of the service.
+    revision: Option<String>,
+    /// Tells whether this computer has sent the revision of the same library.
+    #[serde(default)]
+    is_unchanged: bool,
+    /// Folders of the library. They are left out if it is unchanged.
+    folders: Option<Vec<Folder>>,
+    /// Bookmarks of the library. They are left out if it is unchanged.
+    bookmarks: Option<Vec<Bookmark>>,
 }
 
 /// Contents of the file with the bookmarks.
@@ -182,6 +200,8 @@ struct Data {
     bookmark_origins: HashMap<Uuid, Origin<Bookmark>>,
     /// Identifier of the user with whose account the data was exchanged.
     user_id: Option<String>,
+    /// Revision of the library of the service that the contents are a copy of.
+    library_revision: Option<String>,
 }
 
 /// Result of saving a page.
@@ -545,6 +565,7 @@ impl Library {
                 data.deleted_bookmarks.clear();
                 data.folder_origins = describe_added(&data.contents.folders);
                 data.bookmark_origins = describe_added(&data.contents.bookmarks);
+                data.library_revision = None;
             }
             data.user_id = Some(user_id.into());
             self.commit(data)?;
@@ -556,9 +577,11 @@ impl Library {
             deleted_bookmarks,
             folder_origins,
             bookmark_origins,
+            library_revision,
             ..
         } = &self.data;
         let changes = Changes {
+            revision: library_revision.clone().filter(|_| !self.has_changes()),
             folders: contents
                 .folders
                 .iter()
@@ -579,19 +602,30 @@ impl Library {
         Ok((changes, self.revision))
     }
 
-    /// Replaces the data with the answer of the service.
+    /// Applies the answer of the service to an exchange.
     ///
-    /// - returns false and keeps the data if it has changed since the given revision
-    /// - otherwise saves the answer and forgets the changes
-    pub fn accept(&mut self, mut contents: Contents, revision: u64) -> Result<bool, SaveError> {
+    /// - returns false if the bookmarks have changed since the given revision
+    /// - keeps the contents if the library of the service is the same
+    /// - otherwise replaces the contents with the answer
+    /// - returns an error if the answer has neither the contents nor a known revision
+    pub fn accept(&mut self, answer: Answer, revision: u64) -> Result<bool, SaveError> {
         if self.revision != revision {
             return Ok(false);
         }
-        if self.has_changes() || contents != self.data.contents {
-            let user_id = self.data.user_id.clone();
+        let is_same = answer.revision == self.data.library_revision;
+        let is_known = is_same && answer.revision.is_some() && !self.has_changes();
+        if answer.is_unchanged && is_known {
+            return Ok(true);
+        }
+        let (Some(folders), Some(bookmarks)) = (answer.folders, answer.bookmarks) else {
+            return Err(SaveError::Failed("sync answer without contents".into()));
+        };
+        let contents = Contents { folders, bookmarks };
+        if self.has_changes() || !is_same || contents != self.data.contents {
             self.commit(Data {
-                contents: mem::take(&mut contents),
-                user_id,
+                contents,
+                user_id: self.data.user_id.clone(),
+                library_revision: answer.revision,
                 ..Data::default()
             })?;
         }
@@ -607,6 +641,16 @@ mod tests {
     fn create() -> Library {
         let folder = std::env::temp_dir().join(format!("vada-{}", Uuid::new_v4()));
         Library::load(folder.join("bookmarks.json")).unwrap()
+    }
+
+    /// Creates an answer of the service with the given contents.
+    fn full(contents: Contents) -> Answer {
+        Answer {
+            revision: Some("library".into()),
+            is_unchanged: false,
+            folders: Some(contents.folders),
+            bookmarks: Some(contents.bookmarks),
+        }
     }
 
     #[test]
@@ -681,11 +725,11 @@ mod tests {
         let (changes, revision) = library.changes_for("ann").unwrap();
         assert_eq!(changes.bookmarks.len(), 1);
         library.add_bookmark("https://b.test", "", None).unwrap();
-        assert!(!library.accept(Contents::default(), revision).unwrap());
+        assert!(!library.accept(full(Contents::default()), revision).unwrap());
         let (changes, revision) = library.changes_for("ann").unwrap();
         assert_eq!(changes.bookmarks.len(), 2);
         let answer = library.contents().clone();
-        assert!(library.accept(answer, revision).unwrap());
+        assert!(library.accept(full(answer), revision).unwrap());
         assert!(!library.has_changes());
     }
 
@@ -698,7 +742,7 @@ mod tests {
         assert_eq!(changes.bookmark_origins[0].base, None);
         let answer = library.contents().clone();
         let base = answer.bookmarks[0].clone();
-        library.accept(answer, revision).unwrap();
+        library.accept(full(answer), revision).unwrap();
         library.edit_bookmark(base.id, url, "First", None).unwrap();
         let first = library.contents().bookmarks[0].clone();
         library.edit_bookmark(base.id, url, "Second", None).unwrap();
@@ -726,11 +770,39 @@ mod tests {
             ..answer.bookmarks[0].clone()
         };
         answer.bookmarks.push(copy);
-        library.accept(answer, revision).unwrap();
+        library.accept(full(answer), revision).unwrap();
         library
             .edit_bookmark(id, "https://a.test", "New", None)
             .unwrap();
         assert_eq!(library.contents().bookmarks[1].title, "New");
+    }
+
+    #[test]
+    fn sends_the_revision_only_for_an_exact_copy() {
+        let unchanged = |revision: &str| Answer {
+            revision: Some(revision.into()),
+            is_unchanged: true,
+            folders: None,
+            bookmarks: None,
+        };
+        let mut library = create();
+        library.add_bookmark("https://a.test", "", None).unwrap();
+        let (changes, revision) = library.changes_for("ann").unwrap();
+        assert_eq!(changes.revision, None);
+        assert!(library.accept(unchanged("library"), revision).is_err());
+        let answer = library.contents().clone();
+        library.accept(full(answer.clone()), revision).unwrap();
+
+        let mut copy = Library::load(library.path.clone()).unwrap();
+        let (changes, revision) = copy.changes_for("ann").unwrap();
+        assert_eq!(changes.revision.as_deref(), Some("library"));
+        assert!(copy.accept(unchanged("library"), revision).unwrap());
+        assert_eq!(copy.contents(), &answer);
+        assert!(copy.accept(unchanged("other"), revision).is_err());
+
+        copy.add_bookmark("https://b.test", "", None).unwrap();
+        assert_eq!(copy.changes_for("ann").unwrap().0.revision, None);
+        assert_eq!(library.changes_for("bob").unwrap().0.revision, None);
     }
 
     #[test]
@@ -739,7 +811,7 @@ mod tests {
         library.add_bookmark("https://a.test", "", None).unwrap();
         let (_, revision) = library.changes_for("ann").unwrap();
         library.clear().unwrap();
-        assert!(!library.accept(Contents::default(), revision).unwrap());
+        assert!(!library.accept(full(Contents::default()), revision).unwrap());
         assert!(!library.has_changes());
         assert!(library.contents().bookmarks.is_empty());
     }
@@ -750,7 +822,7 @@ mod tests {
         library.add_bookmark("https://a.test", "", None).unwrap();
         let (_, revision) = library.changes_for("ann").unwrap();
         let answer = library.contents().clone();
-        library.accept(answer, revision).unwrap();
+        library.accept(full(answer), revision).unwrap();
         library.add_bookmark("https://b.test", "", None).unwrap();
         let (changes, _) = library.changes_for("bob").unwrap();
         assert_eq!(changes.bookmarks.len(), 1);
