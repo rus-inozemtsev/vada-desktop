@@ -23,7 +23,7 @@ const MAX_NAME_LENGTH: usize = 200;
 pub const MAX_TITLE_LENGTH: usize = 1000;
 
 /// Largest number of replaced versions of an item.
-const MAX_SENT: usize = 20;
+const MAX_SENT: usize = 100;
 
 /// Longest address of a bookmark, in bytes.
 const MAX_URL_LENGTH: usize = 8192;
@@ -74,6 +74,13 @@ impl Item for Bookmark {
     }
 }
 
+/// Version of an item that this computer has replaced.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Version<T> {
+    pub id: Uuid,
+    pub item: T,
+}
+
 /// What this computer knows about an item that it has changed or deleted.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -81,10 +88,12 @@ pub struct Origin<T> {
     pub id: Uuid,
     /// Item after the last exchange, or nothing for an item that was added on this computer.
     pub base: Option<T>,
+    /// Identifier of the current version.
+    pub version: Uuid,
     /// Versions that this computer has replaced since then.
-    pub sent: Vec<T>,
-    /// Identifier of a separate item for the version of this computer.
-    pub copy_id: Uuid,
+    pub sent: Vec<Version<T>>,
+    /// Tells whether the user has deleted the item and returned it.
+    pub is_returned: bool,
 }
 
 impl<T> Origin<T> {
@@ -93,8 +102,9 @@ impl<T> Origin<T> {
         Self {
             id,
             base,
+            version: Uuid::new_v4(),
             sent: Vec::new(),
-            copy_id: Uuid::new_v4(),
+            is_returned: false,
         }
     }
 }
@@ -117,7 +127,11 @@ fn add_versions<T: Item>(
         let is_replaced = current.get(&id) != Some(&item);
         if previously_pending.contains(&id) {
             if let Some(origin) = origins.get_mut(&id).filter(|_| is_replaced) {
-                origin.sent.push(item.clone());
+                origin.sent.push(Version {
+                    id: origin.version,
+                    item: item.clone(),
+                });
+                origin.version = Uuid::new_v4();
                 if origin.sent.len() > MAX_SENT {
                     origin.sent.remove(0);
                 }
@@ -694,7 +708,9 @@ mod tests {
         let (changes, _) = copy.changes_for("ann").unwrap();
         assert_eq!(changes.bookmark_origins.len(), 1);
         assert_eq!(changes.bookmark_origins[0].base, Some(base));
-        assert_eq!(changes.bookmark_origins[0].sent, [first, second]);
+        let sent = &changes.bookmark_origins[0].sent;
+        let items: Vec<_> = sent.iter().map(|version| &version.item).collect();
+        assert_eq!(items, [&first, &second]);
         assert!(changes.folder_origins.is_empty());
     }
 
