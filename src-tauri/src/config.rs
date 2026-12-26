@@ -9,8 +9,8 @@ pub const VADA_URL: &str = match option_env!("VADA_URL") {
 /// Path of the bookmark manager on the website.
 pub const APP_PATH: &str = "/app";
 
-/// Address of the auth API. It is also the issuer of the tokens.
+/// Address of the auth API.
 pub const AUTH_URL: &str = match option_env!("VADA_AUTH_URL") {
     Some(url) => url,
-    None => "https://auth.plotno.by/api/auth",
+    None => "https://account.plotno.by/api/auth",
 };
