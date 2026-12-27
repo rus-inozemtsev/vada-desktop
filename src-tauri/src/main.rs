@@ -1,4 +1,5 @@
 //! @see https://github.com/rus-inozemtsev/plotno-desktop
+//! @see https://github.com/rus-inozemtsev/plotno-updater#other-restarts
 //! @see https://v2.tauri.app/plugin/autostart/
 //! @see https://v2.tauri.app/plugin/window-state/
 //! @see https://docs.rs/tauri/latest/tauri/enum.RunEvent.html
@@ -27,6 +28,7 @@ use std::{
 };
 
 use plotno_desktop::{installer, shortcuts};
+use plotno_updater::relaunch::open_after_exit;
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_window_state::StateFlags;
@@ -176,7 +178,7 @@ fn main() {
         ])
         .setup(|app| {
             let app = app.handle();
-            if installer::move_to_applications(app, TEXTS.language) {
+            if installer::move_to_applications(app, TEXTS.language, open_after_exit) {
                 process::exit(0);
             }
             library::open(app.path().app_data_dir()?.join(LIBRARY_FILE))
